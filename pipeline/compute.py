@@ -134,6 +134,30 @@ def loipe(dsm, dtm):
     print(f"Loipe: {len(uniq)} Linien, {len(pts)} Punkte, lon {min(lons):.3f}–{max(lons):.3f}")
 
 
+def pisten():
+    """Pisten und Lifte aus OpenStreetMap als schlanke Linien für die Karte."""
+    src = DATA / "pisten.json"
+    if not src.exists():
+        return
+    feats = []
+    for e in json.load(open(src))["elements"]:
+        t = e.get("tags", {})
+        if "geometry" not in e or t.get("area") == "yes":
+            continue
+        if "aerialway" in t:
+            props = dict(k="lift", n=t.get("name", ""))
+        else:
+            d = t.get("piste:difficulty", "")
+            cls = {"novice": "blau", "easy": "blau", "intermediate": "rot", "advanced": "schwarz",
+                   "expert": "schwarz", "extreme": "schwarz", "freeride": "route"}.get(d, "blau")
+            props = dict(k=cls, n=t.get("name", "") or t.get("piste:name", ""))
+        feats.append(dict(type="Feature", properties=props, geometry=dict(
+            type="LineString", coordinates=[[round(p["lon"], 5), round(p["lat"], 5)] for p in e["geometry"]])))
+    json.dump(dict(type="FeatureCollection", features=feats), open(OUT / "pisten.json", "w"),
+              ensure_ascii=False, separators=(",", ":"))
+    print("Pisten und Lifte:", len(feats))
+
+
 def main():
     dsm, dtm = Multi(Grid(DATA / "dsm1.tif"), Grid(DATA / "dsm1_west.tif")), Grid(DATA / "dtm8.tif")
     venues = json.load(open(ROOT / "pipeline" / "venues.json"))
@@ -156,7 +180,8 @@ def main():
         ground = float(dtm.sample(np.array([x]), np.array([y]))[0])
         out.append(dict(id=v["id"], name=v["name"], area=v["area"], kind=v["kind"], fav=v["fav"],
                         lat=round(lat, 6), lon=round(lon, 6), ele=int(round(np.median(zs))),
-                        horizon=[int(round(h * 10)) for h in hz]))
+                        horizon=[int(round(h * 10)) for h in hz],
+                        **{k: v[k] for k in ("phone", "website") if v.get(k)}))
         s = hz[240:481]   # Südhälfte 120°–240°
         print(f"{v['name']:16s} ele {np.median(zs):7.1f}  dsm-dtm {np.median(zs)-ground:+5.1f}  "
               f"Horizont Süd min {s.min():5.1f} med {np.median(s):5.1f} max {s.max():5.1f}  "
@@ -165,6 +190,7 @@ def main():
               ensure_ascii=False, separators=(",", ":"))
 
     loipe(dsm, dtm)
+    pisten()
 
     # Geländeausschnitt für die Schattenkarte im Browser (8 m, Dezimeter in R/G eines PNG)
     X0, X1, Y0, Y1 = 4322500, 4337000, 2667500, 2681000

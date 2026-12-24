@@ -1,4 +1,4 @@
-# Sonne in Lech
+# Linda's Sonnenkarte
 
 Eine Karte für Lech am Arlberg, die zeigt, wann auf welcher Terrasse die Sonne scheint:
 für jeden Tag der Wintersaison und jede Uhrzeit, mit Vergleich zweier Tage (zum Beispiel

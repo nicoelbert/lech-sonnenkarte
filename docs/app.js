@@ -31,6 +31,7 @@ const state = {
   filter: 'fav',
   open: null,
   ortho: false,
+  pisten: false,
   shadow: true,
 };
 state.cmp = state.date.m === 3 ? seasonDay(2, 15) : seasonDay(3, 15);
@@ -148,7 +149,7 @@ function paintShare(canvas, p) {
   const ctx = canvas.getContext('2d');
   for (let i = 0; i < SLOTS; i++) {
     const s = p.share[i];
-    ctx.fillStyle = s <= 0.02 ? '#c5d1e0' : `color-mix(in srgb, #ffb400 ${Math.round(s * 100)}%, #c5d1e0)`;
+    ctx.fillStyle = s <= 0.02 ? '#e4ddec' : `color-mix(in srgb, #ff9a4d ${Math.round(s * 100)}%, #e4ddec)`;
     ctx.fillRect(i, 0, 1, 1);
   }
 }
@@ -191,6 +192,8 @@ function tick() {
     row.classList.toggle('sun', s.sun);
   }
   $('#time-read').textContent = hhmm(state.minutes);
+  const rows = list.querySelectorAll('.row:not(.loipe)');
+  $('#summary').innerHTML = `<b>${dayLabel(state.date)}</b>${rows.length ? `<span>Sonne auf ${list.querySelectorAll('.row.sun:not(.loipe)').length} von ${rows.length}</span>` : ''}`;
   updateMap();
 }
 
@@ -209,7 +212,12 @@ function fillDetail(id) {
       <figcaption>Sonne von Dezember bis April, nach Uhrzeit</figcaption>
       <canvas></canvas>
     </figure>
-    <p class="meta">${v.kind}, ${v.ele} m. <a href="https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lon}" target="_blank" rel="noopener">In Google Maps öffnen</a></p>`;
+    <div class="actions">
+      ${v.phone ? `<a class="call" href="tel:${v.phone.replace(/\s/g, '')}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4-2 1.4a12 12 0 0 0 6 6l1.400-2 4 1.500v3a2 2 0 0 1-2.200 2A17 17 0 0 1 4.600 5.700a2 2 0 0 1 2-2.200z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>Anrufen ${v.phone}</a>` : ''}
+      ${v.website ? `<a class="ghost" href="${v.website}" target="_blank" rel="noopener">Website</a>` : ''}
+      <a class="ghost" href="https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lon}" target="_blank" rel="noopener">Route</a>
+    </div>
+    <p class="meta">${v.kind}, ${v.ele} m${v.phone ? '' : '. Keine Telefonnummer gefunden'}</p>`;
   drawSeason(el.querySelector('canvas'), v);
 }
 
@@ -222,9 +230,9 @@ function drawSeason(canvas, v) {
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
   const pw = (W - L) / days, rows = (T1 - T0) / 10, ph = (Hh - B) / rows;
-  ctx.fillStyle = '#c5d1e0';
+  ctx.fillStyle = '#e4ddec';
   ctx.fillRect(L, 0, W - L, Hh - B);
-  ctx.fillStyle = '#ffb400';
+  ctx.fillStyle = '#ff9a4d';
   for (let i = 0; i < days; i++) {
     const d = shift(start, i);
     let run = -1;
@@ -234,20 +242,20 @@ function drawSeason(canvas, v) {
       if (!on && run >= 0) { ctx.fillRect(L + i * pw, run * ph, pw + 0.6, (r - run) * ph); run = -1; }
     }
   }
-  ctx.font = '11px "Bricolage Grotesque", system-ui, sans-serif';
-  ctx.fillStyle = '#56657a';
+  ctx.font = '11px "Figtree", system-ui, sans-serif';
+  ctx.fillStyle = '#76607a';
   ctx.textBaseline = 'middle';
   for (const hr of [9, 12, 15, 18]) {
     const y = ((hr * 60 - T0) / 10) * ph;
     ctx.fillText(String(hr), 4, y);
-    ctx.fillStyle = 'rgba(19,35,58,.14)'; ctx.fillRect(L, y, W - L, 1); ctx.fillStyle = '#56657a';
+    ctx.fillStyle = 'rgba(43,30,46,.12)'; ctx.fillRect(L, y, W - L, 1); ctx.fillStyle = '#76607a';
   }
   ctx.textBaseline = 'alphabetic';
   for (let i = 0; i < days; i++) {
     const d = shift(start, i);
     if (d.d === 1) {
-      ctx.fillStyle = 'rgba(19,35,58,.3)'; ctx.fillRect(L + i * pw, 0, 1, Hh - B + 4);
-      ctx.fillStyle = '#56657a'; ctx.fillText(MONTHS[d.m - 1], L + i * pw + 3, Hh - 4);
+      ctx.fillStyle = 'rgba(43,30,46,.28)'; ctx.fillRect(L + i * pw, 0, 1, Hh - B + 4);
+      ctx.fillStyle = '#76607a'; ctx.fillText(MONTHS[d.m - 1], L + i * pw + 3, Hh - 4);
     }
   }
   const mark = (d, color, dash) => {
@@ -257,8 +265,61 @@ function drawSeason(canvas, v) {
     ctx.beginPath(); ctx.moveTo(L + (i + 0.5) * pw, 0); ctx.lineTo(L + (i + 0.5) * pw, Hh - B); ctx.stroke();
     ctx.setLineDash([]);
   };
-  mark(state.date, '#d63a2f', []);
-  if (state.cmpOn) mark(state.cmp, '#13233a', [4, 3]);
+  mark(state.date, '#2b1e2e', []);
+  if (state.cmpOn) mark(state.cmp, '#8e84b0', [4, 3]);
+}
+
+// ---------- Blatt über der Karte (Handy) ----------
+const panel = $('#panel');
+const mobile = () => window.innerWidth < 960;
+let detent = 1; // 0 = groß, 1 = halb, 2 = klein (nur Titel und Uhrzeit)
+function detents() {
+  const h = window.innerHeight;
+  const peek = $('#sheet-head').offsetHeight + $('.clock').offsetHeight + 26;
+  return [Math.round(h * 0.08), Math.round(h * 0.46), h - peek];
+}
+function mapPad() {
+  if (!mobile()) return { top: 56, bottom: 28, left: 24, right: 96 };
+  return { top: 64, left: 20, right: 90, bottom: window.innerHeight - detents()[Math.max(detent, 1)] + 12 };
+}
+function setDetent(i, animate = true) {
+  detent = i;
+  if (!mobile()) { panel.style.removeProperty('--sheet-top'); return; }
+  panel.style.setProperty('--sheet-top', detents()[i] + 'px');
+}
+function wireSheet() {
+  const head = $('#sheet-head');
+  let drag = null;
+  head.addEventListener('pointerdown', (e) => {
+    if (!mobile() || e.target.closest('.link')) return;
+    drag = { y: e.clientY, top: panel.getBoundingClientRect().top, moved: false };
+    try { head.setPointerCapture(e.pointerId); } catch (err) { /* ohne Capture weiter */ }
+    panel.classList.add('dragging');
+  });
+  head.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y;
+    if (Math.abs(dy) > 5) drag.moved = true;
+    const d = detents();
+    panel.style.setProperty('--sheet-top', Math.min(d[2], Math.max(d[0], drag.top + dy)) + 'px');
+  });
+  const end = () => {
+    if (!drag) return;
+    panel.classList.remove('dragging');
+    if (!drag.moved) {
+      setDetent(detent === 1 ? 0 : 1);
+    } else {
+      const top = panel.getBoundingClientRect().top, d = detents();
+      setDetent(d.reduce((best, v, i) => (Math.abs(v - top) < Math.abs(d[best] - top) ? i : best), 0));
+    }
+    drag = null;
+  };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+  $('#grab').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetent(detent === 1 ? 0 : 1); }
+  });
+  setDetent(1, false);
 }
 
 // ---------- Karte ----------
@@ -278,29 +339,41 @@ function initMap() {
     style: {
       version: 8,
       sources: {
-        karte: { type: 'raster', tiles: [`${TILE}/bmapgrau/normal/google3857/{z}/{y}/{x}.png`], tileSize: 256, maxzoom: 19, attribution: '<a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a>, BEV (CC BY 4.0), © OpenStreetMap' },
+        gelaende: { type: 'raster', tiles: [`${TILE}/bmapgelaende/grau/google3857/{z}/{y}/{x}.jpeg`], tileSize: 256, maxzoom: 17, attribution: '<a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a>, BEV (CC BY 4.0), © OpenStreetMap' },
         luftbild: { type: 'raster', tiles: [`${TILE}/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg`], tileSize: 256, maxzoom: 19 },
+        namen: { type: 'raster', tiles: [`${TILE}/bmapoverlay/normal/google3857/{z}/{y}/{x}.png`], tileSize: 256, maxzoom: 19 },
       },
       layers: [
-        { id: 'karte', type: 'raster', source: 'karte' },
+        { id: 'grund', type: 'background', paint: { 'background-color': '#f7e6d8' } },
+        { id: 'gelaende', type: 'raster', source: 'gelaende', paint: { 'raster-opacity': 0.62, 'raster-contrast': 0.15 } },
         { id: 'luftbild', type: 'raster', source: 'luftbild', layout: { visibility: 'none' } },
+        { id: 'namen', type: 'raster', source: 'namen', paint: { 'raster-opacity': 0.75 } },
       ],
     },
-    bounds: favBounds(), fitBoundsOptions: { padding: { top: 56, bottom: 28, left: 24, right: 96 } }, minZoom: 10.5, maxZoom: 18,
-    maxBounds: [[9.93, 47.08], [10.3, 47.29]],
-    attributionControl: { compact: true },
+    bounds: favBounds(), fitBoundsOptions: { padding: mapPad() }, minZoom: 11, maxZoom: 18,
+    maxBounds: [[10.021, mobile() ? 46.98 : 47.122], [10.21, 47.242]],
+    attributionControl: false,
     dragRotate: false, pitchWithRotate: false, touchPitch: false,
   });
   map.touchZoomRotate.disableRotation();
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
   map.on('load', () => {
+    map.fitBounds(favBounds(), { padding: mapPad(), duration: 0 });
     document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
     document.querySelector('.maplibregl-ctrl-attrib')?.removeAttribute('open');
     map.addSource('loipe', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'MultiLineString', coordinates: loipe.lines }, properties: {} } });
     map.addLayer({ id: 'loipe-case', type: 'line', source: 'loipe', paint: { 'line-color': '#fff', 'line-width': 5, 'line-opacity': 0.9 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-    map.addLayer({ id: 'loipe', type: 'line', source: 'loipe', paint: { 'line-color': '#5f7696', 'line-width': 2.5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+    map.addLayer({ id: 'loipe', type: 'line', source: 'loipe', paint: { 'line-color': '#8e84b0', 'line-width': 2.5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+    map.addSource('pisten', { type: 'geojson', data: 'data/pisten.json' });
+    const vis = { visibility: state.pisten ? 'visible' : 'none', 'line-cap': 'round', 'line-join': 'round' };
+    const isLift = ['==', ['get', 'k'], 'lift'];
+    map.addLayer({ id: 'pisten-case', type: 'line', source: 'pisten', filter: ['!', isLift], layout: vis, paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.4, 15, 6], 'line-opacity': 0.85 } }, 'loipe-case');
+    map.addLayer({ id: 'pisten', type: 'line', source: 'pisten', filter: ['all', ['!', isLift], ['!=', ['get', 'k'], 'route']], layout: vis, paint: { 'line-color': ['match', ['get', 'k'], 'rot', '#d8362c', 'schwarz', '#1d1a22', '#2f6fd6'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.2, 15, 3.4] } }, 'loipe-case');
+    map.addLayer({ id: 'pisten-route', type: 'line', source: 'pisten', filter: ['==', ['get', 'k'], 'route'], layout: { ...vis, 'line-cap': 'butt' }, paint: { 'line-color': '#d8362c', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.1, 15, 2.6], 'line-dasharray': [2, 2] } }, 'loipe-case');
+    map.addLayer({ id: 'lifte', type: 'line', source: 'pisten', filter: isLift, layout: vis, paint: { 'line-color': '#2b1e2e', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 15, 2.2], 'line-dasharray': [5, 1.5] } }, 'loipe-case');
     map.addSource('loipe-pts', { type: 'geojson', data: loipePoints() });
-    map.addLayer({ id: 'loipe-pts', type: 'circle', source: 'loipe-pts', filter: ['==', ['get', 'sun'], 1], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 15, 5], 'circle-color': '#ffb400', 'circle-stroke-color': '#fff', 'circle-stroke-width': 0.8 } });
+    map.addLayer({ id: 'loipe-pts', type: 'circle', source: 'loipe-pts', filter: ['==', ['get', 'sun'], 1], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 15, 5], 'circle-color': '#ff9a4d', 'circle-stroke-color': '#fff', 'circle-stroke-width': 0.8 } });
     initShadow();
     updateMap();
   });
@@ -356,7 +429,7 @@ async function initShadow() {
   shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = Math.ceil(demMeta.width / 2); shadowCanvas.height = Math.ceil(demMeta.height / 2);
   map.addSource('shadow', { type: 'canvas', canvas: shadowCanvas, coordinates: demMeta.corners, animate: true });
-  map.addLayer({ id: 'shadow', type: 'raster', source: 'shadow', paint: { 'raster-opacity': 0.5, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'loipe-case');
+  map.addLayer({ id: 'shadow', type: 'raster', source: 'shadow', paint: { 'raster-opacity': 0.46, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'namen');
   map.getSource('shadow').pause();
   requestShadow();
 }
@@ -384,7 +457,7 @@ function paintShadow({ ow, oh, out }) {
   const tctx = tmp.getContext('2d');
   const img = tctx.createImageData(ow, oh);
   for (let i = 0; i < out.length; i++) {
-    if (out[i]) { img.data[i * 4] = 16; img.data[i * 4 + 1] = 34; img.data[i * 4 + 2] = 66; img.data[i * 4 + 3] = out[i] === 2 ? 255 : 235; }
+    if (out[i]) { img.data[i * 4] = 70; img.data[i * 4 + 1] = 54; img.data[i * 4 + 2] = 112; img.data[i * 4 + 3] = out[i] === 2 ? 255 : 235; }
   }
   tctx.putImageData(img, 0, 0);
   const ctx = shadowCanvas.getContext('2d');
@@ -405,8 +478,13 @@ function openVenue(id, fromMap) {
   renderList();
   if (state.open) {
     const row = list.querySelector(`.row[data-id="${id}"]`);
-    if (fromMap && row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (!fromMap && map) map.easeTo({ center: [v.lon, v.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
+    if (fromMap && mobile() && detent === 2) setDetent(1);
+    if (fromMap && row) row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!fromMap && map) {
+      if (mobile() && detent === 0) setDetent(1);
+      const p = mapPad();
+      map.easeTo({ center: [v.lon, v.lat], zoom: Math.max(map.getZoom(), 14.5), offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration: 600 });
+    }
   }
 }
 
@@ -419,7 +497,6 @@ function setFilter(f, render = true) {
 function setDate(d) {
   state.date = d;
   $('#date').value = iso(d);
-  $('#date-read').textContent = dayLabel(d);
   for (const c of document.querySelectorAll('#chips button')) c.setAttribute('aria-pressed', c.dataset.date === iso(d));
   renderList();
 }
@@ -470,6 +547,12 @@ function wire() {
     map.setLayoutProperty('luftbild', 'visibility', state.ortho ? 'visible' : 'none');
     e.target.textContent = state.ortho ? 'Karte' : 'Luftbild';
   });
+  $('#btn-pisten').addEventListener('click', (e) => {
+    state.pisten = !state.pisten;
+    e.target.setAttribute('aria-pressed', state.pisten);
+    for (const id of ['pisten-case', 'pisten', 'pisten-route', 'lifte']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', state.pisten ? 'visible' : 'none');
+    $('#legend').hidden = !state.pisten;
+  });
   $('#btn-shadow').addEventListener('click', (e) => {
     state.shadow = !state.shadow;
     e.target.setAttribute('aria-pressed', state.shadow);
@@ -478,7 +561,8 @@ function wire() {
   });
   $('#btn-info').addEventListener('click', () => $('#info').showModal());
   $('#info').addEventListener('click', (e) => { if (e.target.id === 'info' || e.target.closest('.close')) $('#info').close(); });
-  window.addEventListener('resize', () => { if (state.open) fillDetail(state.open); });
+  wireSheet();
+  window.addEventListener('resize', () => { setDetent(detent, false); if (state.open) fillDetail(state.open); });
 }
 
 async function start() {

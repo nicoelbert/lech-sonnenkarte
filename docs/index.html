@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Linders Sonnenkarte</title>
+<title>Linda's Sonnenkarte</title>
 <meta name="description" content="Wann scheint die Sonne auf welche Terrasse in Lech am Arlberg? Für jeden Wintertag und jede Uhrzeit.">
-<meta name="theme-color" content="#f1f4f8">
+<meta name="theme-color" content="#f6efea">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Linders Sonnenkarte">
+<meta name="apple-mobile-web-app-title" content="Linda's Sonnenkarte">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -25,15 +25,26 @@
     <div class="map-tools">
       <button id="btn-base" type="button">Luftbild</button>
       <button id="btn-shadow" type="button" aria-pressed="true">Schatten</button>
+      <button id="btn-pisten" type="button" aria-pressed="false">Pisten</button>
     </div>
+    <ul class="legend" id="legend" hidden>
+      <li><i style="background:#2f6fd6"></i>leicht</li><li><i style="background:#d8362c"></i>mittel</li><li><i style="background:#1d1a22"></i>schwer</li><li><i class="dash" style="color:#d8362c"></i>Skiroute</li><li><i class="dash" style="color:#2b1e2e"></i>Lift</li>
+    </ul>
     <p class="map-note" id="map-note" hidden></p>
   </section>
 
-  <div class="panel">
+  <div class="panel" id="panel">
+    <div class="sheet-head" id="sheet-head">
+      <button type="button" class="grab" id="grab" aria-label="Liste größer oder kleiner ziehen"><i></i></button>
+      <div class="title-row">
+        <h1>Linda's Sonnenkarte</h1>
+        <button id="btn-info" type="button" class="link">Info</button>
+      </div>
+    </div>
     <div class="clock">
       <div class="clock-read">
         <output id="time-read" class="time">12:30</output>
-        <span id="date-read" class="date-read"></span>
+        <span id="summary" class="summary"></span>
         <button id="btn-now" type="button" class="link">Jetzt</button>
       </div>
       <div class="scale-wrap">
@@ -44,12 +55,7 @@
       </div>
     </div>
 
-    <main class="scroll">
-      <header class="intro">
-        <div class="intro-row"><h1>Linders Sonnenkarte</h1><button id="btn-info" type="button" class="link">Info</button></div>
-        <p>Lech am Arlberg: welche Terrasse wann Sonne hat.</p>
-      </header>
-
+    <main class="scroll" id="scroll">
       <section class="dates" aria-label="Tag">
         <div class="date-row">
           <button id="day-prev" type="button" class="step" aria-label="Tag zurück"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

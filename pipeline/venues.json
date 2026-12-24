@@ -8,7 +8,10 @@
   "osm_lat": 47.2215,
   "osm_lon": 10.13647,
   "dx": -8.0,
-  "dy": -11.0
+  "dy": -11.0,
+  "phone": "+43 5583 3311",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.mohnenfluh.com/"
  },
  {
   "id": "wolf",
@@ -19,7 +22,10 @@
   "osm_lat": 47.21956,
   "osm_lon": 10.12271,
   "dx": -7.0,
-  "dy": -13.0
+  "dy": -13.0,
+  "phone": "+43 664 2012244",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.derwolf.ski/"
  },
  {
   "id": "krone",
@@ -30,7 +36,10 @@
   "osm_lat": 47.20973,
   "osm_lon": 10.14207,
   "dx": -8.0,
-  "dy": -28.0
+  "dy": -28.0,
+  "phone": "+43 5583 2551",
+  "phone_source": "OpenStreetMap",
+  "website": "http://www.romantikhotelkrone-lech.at/"
  },
  {
   "id": "kriegeralpe",
@@ -41,7 +50,10 @@
   "osm_lat": 47.21869,
   "osm_lon": 10.11538,
   "dx": -3.0,
-  "dy": -8.0
+  "dy": -8.0,
+  "phone": "+43 664 4422697",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.kriegeralpe.com/"
  },
  {
   "id": "rudalpe",
@@ -52,7 +64,10 @@
   "osm_lat": 47.21089,
   "osm_lon": 10.13451,
   "dx": -5.0,
-  "dy": 3.0
+  "dy": 3.0,
+  "phone": "+43 5583 41825",
+  "phone_source": "Website des Lokals",
+  "website": "https://rud-alpe.at/"
  },
  {
   "id": "tannbergerhof",
@@ -63,7 +78,10 @@
   "osm_lat": 47.20881,
   "osm_lon": 10.14224,
   "dx": -18.0,
-  "dy": 9.0
+  "dy": 9.0,
+  "phone": "+43 5583 2202",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.tannbergerhof.com/"
  },
  {
   "id": "schneggarei",
@@ -74,7 +92,10 @@
   "osm_lat": 47.20943,
   "osm_lon": 10.14032,
   "dx": -5.0,
-  "dy": -10.0
+  "dy": -10.0,
+  "phone": "+43 5583 39888",
+  "phone_source": "Website des Lokals",
+  "website": "https://www.schneggarei.at/"
  },
  {
   "id": "balmalp",
@@ -85,7 +106,10 @@
   "osm_lat": 47.21068,
   "osm_lon": 10.10791,
   "dx": 3.0,
-  "dy": -8.0
+  "dy": -8.0,
+  "phone": "+43 5583 3312",
+  "phone_source": "Website des Lokals",
+  "website": "https://www.balmalp.at/"
  },
  {
   "id": "burg",
@@ -96,7 +120,10 @@
   "osm_lat": 47.21712,
   "osm_lon": 10.13692,
   "dx": -4.0,
-  "dy": -32.0
+  "dy": -32.0,
+  "phone": "+43 5583 22910",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.burghotel-lech.com/"
  },
  {
   "id": "schlegelkopf",
@@ -107,7 +134,10 @@
   "osm_lat": 47.21632,
   "osm_lon": 10.12712,
   "dx": -8.0,
-  "dy": -13.0
+  "dy": -13.0,
+  "phone": "+43 5583 30884",
+  "phone_source": "OpenStreetMap",
+  "website": "https://schlegelkopf.at/"
  },
  {
   "id": "goldenerberg",
@@ -118,7 +148,10 @@
   "osm_lat": 47.21863,
   "osm_lon": 10.13658,
   "dx": -8.0,
-  "dy": -22.0
+  "dy": -22.0,
+  "phone": "+43 5583 22050",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.goldenerberg.at/"
  },
  {
   "id": "sonnenburg",
@@ -129,7 +162,10 @@
   "osm_lat": 47.21674,
   "osm_lon": 10.13763,
   "dx": -9.0,
-  "dy": -18.0
+  "dy": -18.0,
+  "phone": "+43 5583 2147",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.sonnenburg.at/"
  },
  {
   "id": "hus8",
@@ -140,7 +176,10 @@
   "osm_lat": 47.20669,
   "osm_lon": 10.14012,
   "dx": 0.0,
-  "dy": -13.0
+  "dy": -13.0,
+  "phone": "+43 5583 3322",
+  "phone_source": "OpenStreetMap",
+  "website": "https://hus8.at/"
  },
  {
   "id": "ruefikopf",
@@ -151,7 +190,9 @@
   "osm_lat": 47.20226,
   "osm_lon": 10.16627,
   "dx": 4.0,
-  "dy": -10.0
+  "dy": -10.0,
+  "phone": "+43 5583 2336278",
+  "phone_source": "outdooractive.com"
  },
  {
   "id": "bodenalpe",
@@ -162,7 +203,10 @@
   "osm_lat": 47.22827,
   "osm_lon": 10.15904,
   "dx": -8.0,
-  "dy": -14.0
+  "dy": -14.0,
+  "phone": "+43 664 2400389",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.bodenalpe-lech.com/"
  },
  {
   "id": "rotewand",
@@ -173,7 +217,10 @@
   "osm_lat": 47.20081,
   "osm_lon": 10.10901,
   "dx": -1.0,
-  "dy": -15.0
+  "dy": -15.0,
+  "phone": "+43 5583 3435",
+  "phone_source": "OpenStreetMap",
+  "website": "https://www.rotewand.com/"
  },
  {
   "id": "auerhahn",
@@ -184,7 +231,10 @@
   "osm_lat": 47.19891,
   "osm_lon": 10.1014,
   "dx": 6.0,
-  "dy": -9.0
+  "dy": -9.0,
+  "phone": "+43 5583 2754",
+  "phone_source": "OpenStreetMap",
+  "website": "https://zugamarlberg.at"
  },
  {
   "id": "kloesterle",
@@ -195,7 +245,9 @@
   "osm_lat": 47.19972,
   "osm_lon": 10.09945,
   "dx": -1.0,
-  "dy": -8.0
+  "dy": -8.0,
+  "phone": "+43 5583 3190",
+  "phone_source": "OpenStreetMap"
  },
  {
   "id": "trittalpe",
@@ -217,7 +269,9 @@
   "osm_lat": 47.17469,
   "osm_lon": 10.14221,
   "dx": -2.0,
-  "dy": -12.0
+  "dy": -12.0,
+  "phone": "+43 5583 2283235",
+  "phone_source": "lechzuers.com / outdooractive.com"
  },
  {
   "id": "monzabon",
@@ -239,7 +293,9 @@
   "osm_lat": 47.15833,
   "osm_lon": 10.16452,
   "dx": 3.0,
-  "dy": -10.0
+  "dy": -10.0,
+  "phone": "+43 5583 4143",
+  "phone_source": "outdooractive.com (läuft über Hotel Edelweiss)"
  },
  {
   "id": "aelpele",
@@ -250,6 +306,9 @@
   "osm_lat": 47.19958,
   "osm_lon": 10.06695,
   "dx": -5,
-  "dy": -10
+  "dy": -10,
+  "phone": "+43 676 4311283",
+  "phone_source": "Website des Lokals; Reservierung laut Website nur per E-Mail",
+  "website": "https://www.aelpele-lech.at"
  }
 ]
