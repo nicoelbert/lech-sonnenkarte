@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sonne in Lech</title>
+<meta name="description" content="Wann scheint die Sonne auf welche Terrasse in Lech am Arlberg? Für jeden Wintertag und jede Uhrzeit.">
+<meta name="theme-color" content="#f1f4f8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sonne in Lech">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <section class="map-wrap" aria-label="Karte">
+    <div id="map"></div>
+    <div class="map-tools">
+      <button id="btn-base" type="button">Luftbild</button>
+      <button id="btn-shadow" type="button" aria-pressed="true">Schatten</button>
+    </div>
+    <p class="map-note" id="map-note" hidden></p>
+  </section>
+
+  <div class="panel">
+    <div class="clock">
+      <div class="clock-read">
+        <output id="time-read" class="time">12:30</output>
+        <span id="date-read" class="date-read"></span>
+        <button id="btn-now" type="button" class="link">Jetzt</button>
+      </div>
+      <div class="scale-wrap">
+        <input id="time" type="range" min="420" max="1140" step="5" value="750" aria-label="Uhrzeit">
+        <div class="scale" aria-hidden="true">
+          <span style="left:8.333%">8</span><span style="left:25%">10</span><span style="left:41.667%">12</span><span style="left:58.333%">14</span><span style="left:75%">16</span><span style="left:91.667%">18</span>
+        </div>
+      </div>
+    </div>
+
+    <main class="scroll">
+      <header class="intro">
+        <h1>Sonne in Lech</h1>
+        <p>Welche Terrasse wann Sonne hat. Tag wählen, Uhrzeit oben schieben.</p>
+      </header>
+
+      <section class="dates" aria-label="Tag">
+        <div class="date-row">
+          <button id="day-prev" type="button" class="step" aria-label="Tag zurück"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <input id="date" type="date" aria-label="Tag">
+          <button id="day-next" type="button" class="step" aria-label="Tag vor"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="chips" id="chips"></div>
+        <label class="compare">
+          <input id="cmp-on" type="checkbox" checked>
+          <span>Vergleichen mit</span>
+          <input id="cmp-date" type="date" aria-label="Vergleichstag">
+        </label>
+      </section>
+
+      <div class="filter" role="tablist">
+        <button type="button" role="tab" data-filter="fav" aria-selected="true">Favoriten</button>
+        <button type="button" role="tab" data-filter="all" aria-selected="false">Alle Terrassen</button>
+      </div>
+
+      <ul id="list" class="list"></ul>
+
+      <footer class="foot">
+        <h2>Wie das gerechnet ist</h2>
+        <p>Für jede Terrasse ist aus dem Laserscan-Höhenmodell (1 m genau, mit Gebäuden und Bäumen) ausgemessen, wie hoch Berge und Häuser in jede Richtung aufragen. Steht die Sonne darüber, zählt das als Sonne. Die Schattenfläche auf der Karte kennt nur das Gelände in 8 m Raster, ohne Häuser und Bäume.</p>
+        <p>Wolken, Sonnenschirme und Neubauten kennt die Karte nicht. Der Terrassenpunkt ist aus dem Luftbild gesetzt; ein paar Meter weiter kann es um einige Minuten abweichen.</p>
+        <p class="credits">Höhendaten: BEV, ALS-DOM und ALS-DGM, CC BY 4.0. Karte und Luftbild: basemap.at. Lokale und Loipe: © OpenStreetMap-Mitwirkende.</p>
+      </footer>
+    </main>
+  </div>
+</div>
+<script src="vendor/maplibre-gl.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,491 @@
+import { sunPosition, localToUtc, nowInLech } from './sun.js';
+
+const T0 = 7 * 60, T1 = 19 * 60, SLOT = 5;
+const SLOTS = (T1 - T0) / SLOT;
+const LECH = { lat: 47.2086, lon: 10.1417 };
+const MONTHS = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+const $ = (s, el = document) => el.querySelector(s);
+
+const pad = (n) => String(n).padStart(2, '0');
+const hhmm = (min) => `${Math.floor(min / 60)}:${pad(min % 60)}`;
+const dur = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${pad(min % 60)}`);
+const iso = (d) => `${d.y}-${pad(d.m)}-${pad(d.d)}`;
+const fromIso = (s) => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
+const dayLabel = (d) => `${d.d}. ${MONTHS[d.m - 1]}`;
+const shift = (d, n) => {
+  const t = new Date(Date.UTC(d.y, d.m - 1, d.d + n));
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+};
+
+// ---------- Zustand ----------
+const now = nowInLech();
+const inSeason = now.m === 12 || now.m <= 4;
+const seasonYear = (m) => (m >= 9 ? (now.m >= 5 ? now.y : now.y - 1) : (now.m >= 5 ? now.y + 1 : now.y));
+const seasonDay = (m, d) => ({ y: seasonYear(m), m, d });
+
+const state = {
+  date: inSeason ? { y: now.y, m: now.m, d: now.d } : seasonDay(2, 15),
+  minutes: now.minutes >= 8 * 60 && now.minutes <= 17 * 60 ? Math.round(now.minutes / 5) * 5 : 12 * 60 + 30,
+  cmpOn: true,
+  cmp: null,
+  filter: 'fav',
+  open: null,
+  ortho: false,
+  shadow: true,
+};
+state.cmp = state.date.m === 3 ? seasonDay(2, 15) : seasonDay(3, 15);
+
+let venues = [], loipe = null, favs = new Set();
+const profiles = new Map();
+
+// ---------- Sonne je Ort ----------
+function sunOver(horizon, step, lat, lon, utc) {
+  const s = sunPosition(utc, lat, lon);
+  if (s.alt <= 0) return false;
+  const f = s.az / step, i = Math.floor(f), n = horizon.length;
+  const h = (horizon[i % n] + (horizon[(i + 1) % n] - horizon[i % n]) * (f - i)) / 10;
+  return s.alt > h;
+}
+
+/** Tagesverlauf in 5-Minuten-Schritten: 1 = Sonne. Dazu Abschnitte und Summe. */
+function profile(v, date) {
+  const key = v.id + iso(date);
+  let p = profiles.get(key);
+  if (p) return p;
+  const slots = new Uint8Array(SLOTS);
+  for (let i = 0; i < SLOTS; i++) {
+    const utc = localToUtc(date.y, date.m, date.d, T0 + i * SLOT + SLOT / 2);
+    slots[i] = sunOver(v.horizon, v.step, v.lat, v.lon, utc) ? 1 : 0;
+  }
+  const segs = [];
+  let start = -1, total = 0;
+  for (let i = 0; i <= SLOTS; i++) {
+    const on = i < SLOTS && slots[i];
+    if (on && start < 0) start = i;
+    if (!on && start >= 0) {
+      segs.push([T0 + start * SLOT, T0 + i * SLOT]);
+      total += (i - start) * SLOT;
+      start = -1;
+    }
+  }
+  p = { slots, segs, total };
+  profiles.set(key, p);
+  return p;
+}
+
+function loipeProfile(date) {
+  const key = 'loipe' + iso(date);
+  let p = profiles.get(key);
+  if (p) return p;
+  const share = new Float32Array(SLOTS);
+  for (let i = 0; i < SLOTS; i++) {
+    const utc = localToUtc(date.y, date.m, date.d, T0 + i * SLOT + SLOT / 2);
+    let n = 0;
+    for (const pt of loipe.points) if (sunOver(pt.horizon, 1, pt.lat, pt.lon, utc)) n++;
+    share[i] = n / loipe.points.length;
+  }
+  let best = 0;
+  for (const s of share) best = Math.max(best, s);
+  p = { share, best };
+  profiles.set(key, p);
+  return p;
+}
+
+function statusAt(p, min) {
+  for (const [a, b] of p.segs) if (min >= a && min < b) return { sun: true, text: `Sonne bis ${hhmm(b)}` };
+  const next = p.segs.find(([a]) => a > min);
+  if (next) return { sun: false, text: `Sonne ab ${hhmm(next[0])}` };
+  if (p.segs.length) return { sun: false, text: `Sonne weg seit ${hhmm(p.segs[p.segs.length - 1][1])}` };
+  return { sun: false, text: 'Den ganzen Tag Schatten' };
+}
+
+const pct = (min) => ((min - T0) / (T1 - T0)) * 100;
+const barHtml = (p) => p.segs.map(([a, b]) => `<i class="seg" style="left:${pct(a)}%;width:${pct(b) - pct(a)}%"></i>`).join('');
+const windowText = (p) => (p.segs.length ? p.segs.map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join(' und ') : 'keine Sonne');
+
+// ---------- Liste ----------
+const list = $('#list');
+
+function rowHtml(v) {
+  const p = profile(v, state.date);
+  const fav = favs.has(v.id);
+  let cmp = '';
+  if (state.cmpOn) {
+    const q = profile(v, state.cmp);
+    cmp = `<div class="cmp"><div class="bar thin">${barHtml(q)}</div><span class="cmp-text">${dayLabel(state.cmp)}: ${q.total ? dur(q.total) : 'keine Sonne'}</span></div>`;
+  }
+  return `<li class="row" data-id="${v.id}">
+    <div class="row-head">
+      <button type="button" class="star" aria-pressed="${fav}" aria-label="${fav ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}">${fav ? '★' : '☆'}</button>
+      <button type="button" class="row-main" aria-expanded="${state.open === v.id}">
+        <span class="name">${v.name}</span>
+        <span class="area">${v.area}</span>
+      </button>
+      <div class="status"><span class="state"></span><span class="total">${p.total ? dur(p.total) + ' Sonne' : ''}</span></div>
+    </div>
+    <div class="bar">${barHtml(p)}<i class="cursor"></i></div>
+    ${cmp}
+    <div class="detail" ${state.open === v.id ? '' : 'hidden'}></div>
+  </li>`;
+}
+
+function loipeRowHtml() {
+  return `<li class="row loipe" data-id="loipe">
+    <div class="row-head">
+      <span class="star trail" aria-hidden="true"></span>
+      <div class="row-main static">
+        <span class="name">Loipe ins Zugertal</span>
+        <span class="area">Lech, Zug, Älpele, Tannläger. Der Balken zeigt, wie viel der Strecke in der Sonne liegt.</span>
+      </div>
+      <div class="status"><span class="state"></span><span class="total"></span></div>
+    </div>
+    <div class="bar"><canvas width="${SLOTS}" height="1"></canvas><i class="cursor"></i></div>
+    ${state.cmpOn ? `<div class="cmp"><div class="bar thin"><canvas width="${SLOTS}" height="1"></canvas></div><span class="cmp-text">${dayLabel(state.cmp)}: bis ${Math.round(loipeProfile(state.cmp).best * 100)} %</span></div>` : ''}
+  </li>`;
+}
+
+function paintShare(canvas, p) {
+  const ctx = canvas.getContext('2d');
+  for (let i = 0; i < SLOTS; i++) {
+    const s = p.share[i];
+    ctx.fillStyle = s <= 0.02 ? '#c5d1e0' : `color-mix(in srgb, #ffb400 ${Math.round(s * 100)}%, #c5d1e0)`;
+    ctx.fillRect(i, 0, 1, 1);
+  }
+}
+
+function sorted(arr) {
+  return [...arr].sort((a, b) => profile(b, state.date).total - profile(a, state.date).total);
+}
+
+function renderList() {
+  const shown = sorted(venues.filter((v) => state.filter === 'all' || favs.has(v.id)));
+  let html = shown.map(rowHtml).join('');
+  if (!shown.length) html = '<li class="empty">Noch keine Favoriten. Unter „Alle Terrassen“ den Stern antippen.</li>';
+  html += loipeRowHtml();
+  list.innerHTML = html;
+  const lr = $('.row.loipe', list);
+  const cv = lr.querySelectorAll('canvas');
+  paintShare(cv[0], loipeProfile(state.date));
+  if (cv[1]) paintShare(cv[1], loipeProfile(state.cmp));
+  if (state.open) fillDetail(state.open);
+  tick();
+}
+
+/** Alles, was sich mit der Uhrzeit ändert, ohne die Liste neu zu bauen. */
+function tick() {
+  const left = `${pct(state.minutes)}%`;
+  for (const row of list.querySelectorAll('.row')) {
+    row.querySelector('.cursor').style.left = left;
+    const st = row.querySelector('.state');
+    if (row.dataset.id === 'loipe') {
+      const p = loipeProfile(state.date);
+      const s = p.share[Math.min(SLOTS - 1, Math.floor((state.minutes - T0) / SLOT))];
+      st.textContent = `${Math.round(s * 100)} % in der Sonne`;
+      row.classList.toggle('sun', s >= 0.5);
+      row.querySelector('.total').textContent = `am Tag bis ${Math.round(p.best * 100)} %`;
+      continue;
+    }
+    const v = venues.find((x) => x.id === row.dataset.id);
+    const s = statusAt(profile(v, state.date), state.minutes);
+    st.textContent = s.text;
+    row.classList.toggle('sun', s.sun);
+  }
+  $('#time-read').textContent = hhmm(state.minutes);
+  updateMap();
+}
+
+// ---------- Detail mit Saisonbild ----------
+function fillDetail(id) {
+  const v = venues.find((x) => x.id === id);
+  const el = list.querySelector(`.row[data-id="${id}"] .detail`);
+  if (!v || !el) return;
+  const p = profile(v, state.date), q = profile(v, state.cmp);
+  el.innerHTML = `
+    <dl class="facts">
+      <div><dt>${dayLabel(state.date)}</dt><dd>${windowText(p)}</dd></div>
+      ${state.cmpOn ? `<div><dt>${dayLabel(state.cmp)}</dt><dd>${windowText(q)}</dd></div>` : ''}
+    </dl>
+    <figure class="season">
+      <figcaption>Sonne von Dezember bis April, nach Uhrzeit</figcaption>
+      <canvas></canvas>
+    </figure>
+    <p class="meta">${v.kind}, ${v.ele} m. <a href="https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lon}" target="_blank" rel="noopener">In Google Maps öffnen</a></p>`;
+  drawSeason(el.querySelector('canvas'), v);
+}
+
+function drawSeason(canvas, v) {
+  const start = seasonDay(12, 1), days = 136;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = canvas.parentElement.clientWidth, Hh = 150, L = 26, B = 18;
+  canvas.width = W * dpr; canvas.height = Hh * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = Hh + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const pw = (W - L) / days, rows = (T1 - T0) / 10, ph = (Hh - B) / rows;
+  ctx.fillStyle = '#c5d1e0';
+  ctx.fillRect(L, 0, W - L, Hh - B);
+  ctx.fillStyle = '#ffb400';
+  for (let i = 0; i < days; i++) {
+    const d = shift(start, i);
+    let run = -1;
+    for (let r = 0; r <= rows; r++) {
+      const on = r < rows && sunOver(v.horizon, v.step, v.lat, v.lon, localToUtc(d.y, d.m, d.d, T0 + r * 10 + 5));
+      if (on && run < 0) run = r;
+      if (!on && run >= 0) { ctx.fillRect(L + i * pw, run * ph, pw + 0.6, (r - run) * ph); run = -1; }
+    }
+  }
+  ctx.font = '11px "Bricolage Grotesque", system-ui, sans-serif';
+  ctx.fillStyle = '#56657a';
+  ctx.textBaseline = 'middle';
+  for (const hr of [9, 12, 15, 18]) {
+    const y = ((hr * 60 - T0) / 10) * ph;
+    ctx.fillText(String(hr), 4, y);
+    ctx.fillStyle = 'rgba(19,35,58,.14)'; ctx.fillRect(L, y, W - L, 1); ctx.fillStyle = '#56657a';
+  }
+  ctx.textBaseline = 'alphabetic';
+  for (let i = 0; i < days; i++) {
+    const d = shift(start, i);
+    if (d.d === 1) {
+      ctx.fillStyle = 'rgba(19,35,58,.3)'; ctx.fillRect(L + i * pw, 0, 1, Hh - B + 4);
+      ctx.fillStyle = '#56657a'; ctx.fillText(MONTHS[d.m - 1], L + i * pw + 3, Hh - 4);
+    }
+  }
+  const mark = (d, color, dash) => {
+    const i = Math.round((Date.UTC(d.y, d.m - 1, d.d) - Date.UTC(start.y, 11, 1)) / 86400000);
+    if (i < 0 || i >= days) return;
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(L + (i + 0.5) * pw, 0); ctx.lineTo(L + (i + 0.5) * pw, Hh - B); ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  mark(state.date, '#d63a2f', []);
+  if (state.cmpOn) mark(state.cmp, '#13233a', [4, 3]);
+}
+
+// ---------- Karte ----------
+let map = null, markers = new Map(), worker = null, demMeta = null, shadowCanvas = null, shadowJob = 0, shadowTimer = 0;
+const TILE = 'https://mapsneu.wien.gv.at/basemap';
+
+function favBounds() {
+  const pts = venues.filter((v) => favs.has(v.id));
+  const use = pts.length > 1 ? pts : venues;
+  const lons = use.map((v) => v.lon), lats = use.map((v) => v.lat);
+  return [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+}
+
+function initMap() {
+  map = new maplibregl.Map({
+    container: 'map',
+    style: {
+      version: 8,
+      sources: {
+        karte: { type: 'raster', tiles: [`${TILE}/bmapgrau/normal/google3857/{z}/{y}/{x}.png`], tileSize: 256, maxzoom: 19, attribution: '<a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a>, BEV (CC BY 4.0), © OpenStreetMap' },
+        luftbild: { type: 'raster', tiles: [`${TILE}/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg`], tileSize: 256, maxzoom: 19 },
+      },
+      layers: [
+        { id: 'karte', type: 'raster', source: 'karte' },
+        { id: 'luftbild', type: 'raster', source: 'luftbild', layout: { visibility: 'none' } },
+      ],
+    },
+    bounds: favBounds(), fitBoundsOptions: { padding: { top: 56, bottom: 28, left: 24, right: 96 } }, minZoom: 10.5, maxZoom: 18,
+    maxBounds: [[9.93, 47.08], [10.3, 47.29]],
+    attributionControl: { compact: true },
+    dragRotate: false, pitchWithRotate: false, touchPitch: false,
+  });
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  map.on('load', () => {
+    document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+    document.querySelector('.maplibregl-ctrl-attrib')?.removeAttribute('open');
+    map.addSource('loipe', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'MultiLineString', coordinates: loipe.lines }, properties: {} } });
+    map.addLayer({ id: 'loipe-case', type: 'line', source: 'loipe', paint: { 'line-color': '#fff', 'line-width': 5, 'line-opacity': 0.9 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+    map.addLayer({ id: 'loipe', type: 'line', source: 'loipe', paint: { 'line-color': '#5f7696', 'line-width': 2.5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+    map.addSource('loipe-pts', { type: 'geojson', data: loipePoints() });
+    map.addLayer({ id: 'loipe-pts', type: 'circle', source: 'loipe-pts', filter: ['==', ['get', 'sun'], 1], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 15, 5], 'circle-color': '#ffb400', 'circle-stroke-color': '#fff', 'circle-stroke-width': 0.8 } });
+    initShadow();
+    updateMap();
+  });
+  for (const v of venues) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'pin';
+    el.innerHTML = `<i></i><span>${v.name}</span>`;
+    el.addEventListener('click', (e) => { e.stopPropagation(); openVenue(v.id, true); });
+    markers.set(v.id, { el, marker: new maplibregl.Marker({ element: el, anchor: 'left', offset: [-9, 0] }).setLngLat([v.lon, v.lat]).addTo(map) });
+  }
+}
+
+function loipePoints() {
+  const utc = localToUtc(state.date.y, state.date.m, state.date.d, state.minutes);
+  return {
+    type: 'FeatureCollection',
+    features: loipe.points.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { sun: sunOver(p.horizon, 1, p.lat, p.lon, utc) ? 1 : 0 } })),
+  };
+}
+
+let mapFrame = 0;
+function updateMap() {
+  if (!map) return;
+  cancelAnimationFrame(mapFrame);
+  mapFrame = requestAnimationFrame(() => {
+    for (const v of venues) {
+      const m = markers.get(v.id);
+      const s = statusAt(profile(v, state.date), state.minutes);
+      m.el.classList.toggle('sun', s.sun);
+      m.el.classList.toggle('fav', favs.has(v.id));
+      m.el.classList.toggle('open', state.open === v.id);
+    }
+    const src = map.getSource('loipe-pts');
+    if (src) src.setData(loipePoints());
+    requestShadow();
+  });
+}
+
+async function initShadow() {
+  demMeta = await (await fetch('data/dem.json')).json();
+  const bmp = await createImageBitmap(await (await fetch('data/dem.png')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const c = document.createElement('canvas');
+  c.width = demMeta.width; c.height = demMeta.height;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0);
+  const px = ctx.getImageData(0, 0, c.width, c.height).data;
+  const heights = new Float32Array(c.width * c.height);
+  for (let i = 0; i < heights.length; i++) heights[i] = (px[i * 4] * 256 + px[i * 4 + 1]) / 10;
+  worker = new Worker('shadow-worker.js');
+  worker.postMessage({ type: 'init', heights, w: c.width, h: c.height, cell: demMeta.cell, conv: demMeta.convergence, maxZ: demMeta.max }, [heights.buffer]);
+  worker.onmessage = (e) => paintShadow(e.data);
+  shadowCanvas = document.createElement('canvas');
+  shadowCanvas.width = Math.ceil(demMeta.width / 2); shadowCanvas.height = Math.ceil(demMeta.height / 2);
+  map.addSource('shadow', { type: 'canvas', canvas: shadowCanvas, coordinates: demMeta.corners, animate: true });
+  map.addLayer({ id: 'shadow', type: 'raster', source: 'shadow', paint: { 'raster-opacity': 0.5, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'loipe-case');
+  map.getSource('shadow').pause();
+  requestShadow();
+}
+
+function requestShadow() {
+  if (!worker || !state.shadow) return;
+  const s = sunPosition(localToUtc(state.date.y, state.date.m, state.date.d, state.minutes), LECH.lat, LECH.lon);
+  const id = ++shadowJob;
+  worker.postMessage({ type: 'render', id, az: s.az, alt: s.alt, stride: 6 });
+  clearTimeout(shadowTimer);
+  shadowTimer = setTimeout(() => worker.postMessage({ type: 'render', id, az: s.az, alt: s.alt, stride: 2 }), 220);
+}
+
+const tmp = document.createElement('canvas');
+function paintShadow({ id, ow, oh, out }) {
+  if (id !== shadowJob) return;
+  tmp.width = ow; tmp.height = oh;
+  const tctx = tmp.getContext('2d');
+  const img = tctx.createImageData(ow, oh);
+  for (let i = 0; i < out.length; i++) {
+    if (out[i]) { img.data[i * 4] = 16; img.data[i * 4 + 1] = 34; img.data[i * 4 + 2] = 66; img.data[i * 4 + 3] = out[i] === 2 ? 255 : 235; }
+  }
+  tctx.putImageData(img, 0, 0);
+  const ctx = shadowCanvas.getContext('2d');
+  ctx.clearRect(0, 0, shadowCanvas.width, shadowCanvas.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(tmp, 0, 0, shadowCanvas.width, shadowCanvas.height);
+  const src = map.getSource('shadow');
+  src.play();
+  setTimeout(() => src.pause(), 150);
+}
+
+// ---------- Bedienung ----------
+function openVenue(id, fromMap) {
+  const v = venues.find((x) => x.id === id);
+  if (fromMap && state.filter === 'fav' && !favs.has(id)) setFilter('all', false);
+  state.open = state.open === id && !fromMap ? null : id;
+  renderList();
+  if (state.open) {
+    const row = list.querySelector(`.row[data-id="${id}"]`);
+    if (fromMap && row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!fromMap && map) map.easeTo({ center: [v.lon, v.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
+  }
+}
+
+function setFilter(f, render = true) {
+  state.filter = f;
+  for (const b of document.querySelectorAll('.filter button')) b.setAttribute('aria-selected', b.dataset.filter === f);
+  if (render) renderList();
+}
+
+function setDate(d) {
+  state.date = d;
+  $('#date').value = iso(d);
+  $('#date-read').textContent = dayLabel(d);
+  for (const c of document.querySelectorAll('#chips button')) c.setAttribute('aria-pressed', c.dataset.date === iso(d));
+  renderList();
+}
+
+function wire() {
+  const time = $('#time');
+  time.value = state.minutes;
+  time.addEventListener('input', () => { state.minutes = Number(time.value); tick(); });
+  $('#btn-now').addEventListener('click', () => {
+    const n = nowInLech();
+    state.minutes = Math.min(T1, Math.max(T0, Math.round(n.minutes / 5) * 5));
+    time.value = state.minutes;
+    setDate({ y: n.y, m: n.m, d: n.d });
+  });
+  $('#date').addEventListener('change', (e) => e.target.value && setDate(fromIso(e.target.value)));
+  $('#day-prev').addEventListener('click', () => setDate(shift(state.date, -1)));
+  $('#day-next').addEventListener('click', () => setDate(shift(state.date, 1)));
+
+  const chipDays = [[12, 24, 'Weihnachten'], [1, 15], [2, 1], [2, 15], [3, 1], [3, 15], [4, 1]];
+  $('#chips').innerHTML = chipDays.map(([m, d, label]) => {
+    const day = seasonDay(m, d);
+    return `<button type="button" data-date="${iso(day)}" aria-pressed="false">${label || dayLabel(day)}</button>`;
+  }).join('');
+  $('#chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setDate(fromIso(b.dataset.date)); });
+
+  const cmpOn = $('#cmp-on'), cmpDate = $('#cmp-date');
+  cmpDate.value = iso(state.cmp);
+  cmpOn.addEventListener('change', () => { state.cmpOn = cmpOn.checked; renderList(); });
+  cmpDate.addEventListener('change', () => { if (cmpDate.value) { state.cmp = fromIso(cmpDate.value); state.cmpOn = cmpOn.checked = true; renderList(); } });
+
+  for (const b of document.querySelectorAll('.filter button')) b.addEventListener('click', () => setFilter(b.dataset.filter));
+
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('.row');
+    if (!row || row.dataset.id === 'loipe') return;
+    if (e.target.closest('.star')) {
+      const id = row.dataset.id;
+      favs.has(id) ? favs.delete(id) : favs.add(id);
+      localStorage.setItem('lech-favs', JSON.stringify([...favs]));
+      renderList();
+    } else if (e.target.closest('.row-main') || e.target.closest('.bar')) {
+      openVenue(row.dataset.id, false);
+    }
+  });
+
+  $('#btn-base').addEventListener('click', (e) => {
+    state.ortho = !state.ortho;
+    map.setLayoutProperty('luftbild', 'visibility', state.ortho ? 'visible' : 'none');
+    e.target.textContent = state.ortho ? 'Karte' : 'Luftbild';
+  });
+  $('#btn-shadow').addEventListener('click', (e) => {
+    state.shadow = !state.shadow;
+    e.target.setAttribute('aria-pressed', state.shadow);
+    if (map.getLayer('shadow')) map.setLayoutProperty('shadow', 'visibility', state.shadow ? 'visible' : 'none');
+    if (state.shadow) requestShadow();
+  });
+  window.addEventListener('resize', () => { if (state.open) fillDetail(state.open); });
+}
+
+async function start() {
+  try {
+    const [vj, lj] = await Promise.all([fetch('data/venues.json').then((r) => r.json()), fetch('data/loipe.json').then((r) => r.json())]);
+    venues = vj.venues.map((v) => ({ ...v, step: vj.step }));
+    loipe = lj;
+  } catch (err) {
+    list.innerHTML = '<li class="empty">Die Daten konnten nicht geladen werden. Verbindung prüfen und die Seite neu laden.</li>';
+    return;
+  }
+  const saved = JSON.parse(localStorage.getItem('lech-favs') || 'null');
+  favs = new Set(saved || venues.filter((v) => v.fav).map((v) => v.id));
+  wire();
+  setDate(state.date);
+  try { initMap(); } catch (err) {
+    const n = $('#map-note'); n.hidden = false; n.textContent = 'Die Karte braucht WebGL und lässt sich hier nicht anzeigen. Die Liste funktioniert trotzdem.';
+  }
+}
+start();
