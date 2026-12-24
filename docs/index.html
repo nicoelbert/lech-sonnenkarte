@@ -19,6 +19,48 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="gift" id="gift" role="dialog" aria-modal="true" aria-label="Ein Geschenk für Linda">
+  <svg class="gift-peaks" viewBox="0 0 400 140" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 140V92l38-34 30 22 46-58 40 46 28-20 52-44 44 56 30-22 42 30 50-36v108z" fill="#8e84b0"/>
+    <path d="M0 140v-28l60-26 52 20 66-34 58 30 48-18 60 24 56-22v54z" fill="#5a4a78"/>
+  </svg>
+  <div class="gift-stage">
+    <div class="gift-sun"></div>
+    <div class="gift-sparks" aria-hidden="true"><i style="--a:-80deg;--d:150px;--t:0ms"></i><i style="--a:-55deg;--d:190px;--t:60ms"></i><i style="--a:-30deg;--d:140px;--t:120ms"></i><i style="--a:-5deg;--d:120px;--t:40ms"></i><i style="--a:20deg;--d:170px;--t:150ms"></i><i style="--a:48deg;--d:200px;--t:20ms"></i><i style="--a:75deg;--d:150px;--t:90ms"></i><i style="--a:100deg;--d:130px;--t:160ms"></i><i style="--a:128deg;--d:185px;--t:50ms"></i><i style="--a:155deg;--d:150px;--t:110ms"></i><i style="--a:-110deg;--d:170px;--t:80ms"></i><i style="--a:-140deg;--d:130px;--t:30ms"></i></div>
+    <button type="button" class="gift-tap" aria-label="Geschenk auspacken">
+      <span class="gift-lid"><span class="gift-bow"></span></span>
+      <span class="gift-box"></span>
+    </button>
+  </div>
+  <div class="gift-text">
+    <div class="gift-before">
+      <p class="gift-title">Für Linda</p>
+      <p class="gift-sub">Antippen zum Auspacken</p>
+    </div>
+    <div class="gift-after">
+      <p class="gift-title">Frohe Weihnachten, Linda!</p>
+      <p class="gift-sub">Deine Sonnenkarte für Lech: wann auf welcher Terrasse die Sonne scheint.</p>
+      <button type="button" class="gift-go">Karte öffnen</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var gift = document.getElementById('gift'), KEY = 'lech-gift', seen = false;
+  try { seen = !!localStorage.getItem(KEY); } catch (e) {}
+  if (seen && !/[?&]geschenk/.test(location.search)) gift.hidden = true;
+  gift.querySelector('.gift-tap').addEventListener('click', function () {
+    gift.classList.add('open');
+    setTimeout(function () { gift.querySelector('.gift-go').focus({ preventScroll: true }); }, 1900);
+  });
+  gift.querySelector('.gift-go').addEventListener('click', function () {
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    gift.classList.add('done');
+    setTimeout(function () { gift.hidden = true; }, 800);
+  });
+  window.showGift = function () { gift.classList.remove('open', 'done'); gift.hidden = false; };
+})();
+</script>
 <div class="app">
   <section class="map-wrap" aria-label="Karte">
     <div id="map"></div>
@@ -83,6 +125,7 @@
     <p>Die Schattenfläche auf der Karte kennt nur das Gelände in 8 m Raster, ohne Häuser und Bäume. Deshalb kann ein Punkt grau sein, obwohl die Fläche dort hell ist.</p>
     <p>Wolken, Sonnenschirme und Neubauten kennt die Karte nicht. Der Terrassenpunkt ist aus dem Luftbild gesetzt; ein paar Meter weiter kann es um einige Minuten abweichen.</p>
     <p class="credits">Höhendaten: Bundesamt für Eich- und Vermessungswesen (BEV), ALS-DOM und ALS-DGM, CC BY 4.0. Karte und Luftbild: basemap.at. Lokale und Loipe: © OpenStreetMap-Mitwirkende.</p>
+    <button type="button" class="link again" id="btn-gift">Geschenk noch einmal auspacken</button>
     <button type="button" class="close">Schließen</button>
   </div>
 </dialog>

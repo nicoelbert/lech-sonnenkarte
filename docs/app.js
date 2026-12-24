@@ -657,6 +657,7 @@ function wire() {
     if (state.shadow) requestShadow();
   });
   $('#btn-info').addEventListener('click', () => $('#info').showModal());
+  $('#btn-gift').addEventListener('click', () => { $('#info').close(); window.showGift(); });
   $('#info').addEventListener('click', (e) => { if (e.target.id === 'info' || e.target.closest('.close')) $('#info').close(); });
   wireSheet();
   window.addEventListener('resize', () => { setDetent(detent, false); if (state.open) fillDetail(state.open); });
