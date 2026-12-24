@@ -72,6 +72,7 @@
     <ul class="legend" id="legend" hidden>
       <li><i style="background:#2f6fd6"></i>leicht</li><li><i style="background:#d8362c"></i>mittel</li><li><i style="background:#1d1a22"></i>schwer</li><li><i class="dash" style="color:#d8362c"></i>Skiroute</li><li><i class="dash" style="color:#2b1e2e"></i>Lift</li>
     </ul>
+    <div class="sun-dir" id="sun-dir" role="img" hidden><i class="glow"></i><i class="disc"></i><b></b></div>
     <p class="map-note" id="map-note" hidden></p>
   </section>
 
@@ -122,7 +123,8 @@
   <div class="sheet">
     <h2 id="info-title">Wie das gerechnet ist</h2>
     <p>Für jede Terrasse ist aus dem Laserscan-Höhenmodell (1 m genau, mit Gebäuden und Bäumen) ausgemessen, wie hoch Berge und Häuser in jede Richtung aufragen. Steht die Sonne darüber, zählt das als Sonne.</p>
-    <p>Die Schattenfläche auf der Karte kennt nur das Gelände in 8 m Raster, ohne Häuser und Bäume. Deshalb kann ein Punkt grau sein, obwohl die Fläche dort hell ist.</p>
+    <p>Die Schattenfläche auf der Karte zeigt in der Übersicht nur das Gelände. Wer an Lech, Oberlech oder Zug heranzoomt, sieht dort auch die Schatten von Häusern und Bäumen in 2 m Raster. Bäume zählen dabei als undurchsichtig.</p>
+    <p>Die kleine Sonne am Kartenrand zeigt, aus welcher Richtung das Licht kommt und wie hoch die Sonne steht.</p>
     <p>Wolken, Sonnenschirme und Neubauten kennt die Karte nicht. Der Terrassenpunkt ist aus dem Luftbild gesetzt; ein paar Meter weiter kann es um einige Minuten abweichen.</p>
     <p class="credits">Höhendaten: Bundesamt für Eich- und Vermessungswesen (BEV), ALS-DOM und ALS-DGM, CC BY 4.0. Karte und Luftbild: basemap.at. Lokale und Loipe: © OpenStreetMap-Mitwirkende.</p>
     <button type="button" class="link again" id="btn-gift">Geschenk noch einmal auspacken</button>

@@ -274,6 +274,7 @@ function setDetent(i, animate = true) {
   detent = i;
   if (!mobile()) { panel.style.removeProperty('--sheet-top'); return; }
   panel.style.setProperty('--sheet-top', detents()[i] + 'px');
+  placeSun();
 }
 function wireSheet() {
   const head = $('#sheet-head');
@@ -365,7 +366,7 @@ function initMap() {
     updateMap();
   });
   let moveFrame = 0;
-  map.on('move', () => { cancelAnimationFrame(moveFrame); moveFrame = requestAnimationFrame(layoutPins); });
+  map.on('move', () => { cancelAnimationFrame(moveFrame); moveFrame = requestAnimationFrame(() => { layoutPins(); placeSun(); }); });
   document.fonts?.ready.then(() => { textWidths.clear(); layoutPins(); });
   for (const v of venues) {
     const el = document.createElement('button');
@@ -474,6 +475,24 @@ function layoutPins() {
   for (const [key, e] of groups) if (!live.has(key)) { e.marker.remove(); groups.delete(key); }
 }
 
+// ---------- Woher die Sonne kommt: eine Sonne am Kartenrand, die sanft hereinscheint ----------
+function placeSun() {
+  const el = $('#sun-dir');
+  if (!map) return;
+  const s = sunPosition(localToUtc(state.date.y, state.date.m, state.date.d, state.minutes), LECH.lat, LECH.lon);
+  el.hidden = s.alt <= 0;
+  if (s.alt <= 0) return;
+  const wrap = $('.map-wrap');
+  const W = wrap.clientWidth, bottom = mobile() ? detents()[detent] : wrap.clientHeight;
+  const m = 26, cx = W / 2, cy = bottom / 2;
+  const th = (s.az - map.getBearing()) * Math.PI / 180;
+  const sx = Math.sin(th), sy = -Math.cos(th);
+  const k = Math.min((cx - m) / Math.max(Math.abs(sx), 1e-6), Math.max(20, cy - m) / Math.max(Math.abs(sy), 1e-6));
+  el.style.transform = `translate(${cx + sx * k}px, ${cy + sy * k}px)`;
+  el.querySelector('b').textContent = `${Math.round(s.alt)}°`;
+  el.setAttribute('aria-label', `Die Sonne steht ${Math.round(s.alt)} Grad hoch`);
+}
+
 function loipePoints() {
   const utc = localToUtc(state.date.y, state.date.m, state.date.d, state.minutes);
   return {
@@ -497,40 +516,88 @@ function updateMap() {
     layoutPins();
     const src = map.getSource('loipe-pts');
     if (src) src.setData(loipePoints());
+    placeSun();
     requestShadow();
   });
 }
 
-async function initShadow() {
-  demMeta = await (await fetch('data/dem.json')).json();
-  const bmp = await createImageBitmap(await (await fetch('data/dem.png')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+async function loadHeights(url, width, height) {
+  const bmp = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const c = document.createElement('canvas');
-  c.width = demMeta.width; c.height = demMeta.height;
+  c.width = width; c.height = height;
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bmp, 0, 0);
-  const px = ctx.getImageData(0, 0, c.width, c.height).data;
-  const heights = new Float32Array(c.width * c.height);
+  const px = ctx.getImageData(0, 0, width, height).data;
+  const heights = new Float32Array(width * height);
   for (let i = 0; i < heights.length; i++) heights[i] = (px[i * 4] * 256 + px[i * 4 + 1]) / 10;
-  worker = new Worker('shadow-worker.js');
-  worker.postMessage({ type: 'init', heights, w: c.width, h: c.height, cell: demMeta.cell, conv: demMeta.convergence, maxZ: demMeta.max }, [heights.buffer]);
+  return heights;
+}
+
+async function initShadow() {
+  demMeta = await (await fetch('data/dem.json')).json();
+  const heights = await loadHeights('data/dem.png', demMeta.width, demMeta.height);
+  worker = new Worker('shadow-worker.js?v=4');
+  worker.postMessage({ type: 'init', heights, w: demMeta.width, h: demMeta.height, cell: demMeta.cell, conv: demMeta.convergence, maxZ: demMeta.max }, [heights.buffer]);
   worker.onmessage = (e) => { shadowBusy = false; paintShadow(e.data); pumpShadow(); };
   shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = Math.ceil(demMeta.width / 2); shadowCanvas.height = Math.ceil(demMeta.height / 2);
   map.addSource('shadow', { type: 'canvas', canvas: shadowCanvas, coordinates: demMeta.corners, animate: true });
   map.addLayer({ id: 'shadow', type: 'raster', source: 'shadow', paint: { 'raster-opacity': 0.46, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'namen');
   map.getSource('shadow').pause();
+  fineMeta = await (await fetch('data/fine.json')).json();
+  map.on('moveend', checkFine);
+  checkFine();
   requestShadow();
+}
+
+// Feines Raster mit Häusern und Bäumen: wird erst geladen, wenn man nah genug an Lech, Oberlech oder Zug ist.
+let fineMeta = null, fineCanvas = null, fineState = 'off', fineOn = false;
+function fineWanted() {
+  if (!fineMeta || map.getZoom() < 13.6) return false;
+  const b = map.getBounds(), c = fineMeta.corners;
+  return b.getWest() < c[1][0] && b.getEast() > c[0][0] && b.getSouth() < c[0][1] && b.getNorth() > c[2][1];
+}
+async function checkFine() {
+  const want = fineWanted();
+  if (want && fineState === 'off') {
+    fineState = 'loading';
+    try {
+      const heights = await loadHeights('data/fine.png', fineMeta.width, fineMeta.height);
+      worker.postMessage({ type: 'fine', heights, w: fineMeta.width, h: fineMeta.height, k: fineMeta.k, c0: fineMeta.c0, r0: fineMeta.r0, max: fineMeta.max }, [heights.buffer]);
+      fineCanvas = document.createElement('canvas');
+      fineCanvas.width = fineMeta.width / 2; fineCanvas.height = fineMeta.height / 2;
+      map.addSource('shadow-fine', { type: 'canvas', canvas: fineCanvas, coordinates: fineMeta.corners, animate: true });
+      map.addLayer({ id: 'shadow-fine', type: 'raster', source: 'shadow-fine', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.46, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'namen');
+      fineState = 'ready';
+    } catch (err) { fineState = 'failed'; return; }
+  }
+  const on = fineState === 'ready' && fineWanted();
+  if (on !== fineOn || on) { fineOn = on; requestShadow(true); }
+}
+
+/** Sichtbarer Kartenausschnitt in feinen Zellen, mit etwas Rand; scharf gerechnet wird nur dieser. */
+function fineWindow() {
+  const f = fineMeta, c = f.corners, b = map.getBounds(), S = 2;
+  const fx = (lon) => ((lon - c[0][0]) / (c[1][0] - c[0][0])) * f.width;
+  const fy = (lat) => ((c[0][1] - lat) / (c[0][1] - c[2][1])) * f.height;
+  let x0 = fx(b.getWest()), x1 = fx(b.getEast()), y0 = fy(b.getNorth()), y1 = fy(b.getSouth());
+  const mx = (x1 - x0) * 0.12, my = (y1 - y0) * 0.12;
+  const snap = (v, max) => Math.min(max, Math.max(0, Math.round(v / 8) * 8));
+  x0 = snap(x0 - mx, f.width); x1 = snap(x1 + mx, f.width); y0 = snap(y0 - my, f.height); y1 = snap(y1 + my, f.height);
+  return x1 > x0 && y1 > y0 ? { x0, y0, x1, y1, s: S } : null;
 }
 
 // Beim Schieben rechnet immer nur ein Auftrag; der neueste Sonnenstand wartet, ältere entfallen.
 let shadowBusy = false, shadowWant = null, shadowFine = 0, shadowPause = 0;
-function requestShadow() {
+function requestShadow(still = false) {
   if (!worker || !state.shadow) return;
   const s = sunPosition(localToUtc(state.date.y, state.date.m, state.date.d, state.minutes), LECH.lat, LECH.lon);
-  shadowWant = { az: s.az, alt: s.alt, stride: 6 };
-  pumpShadow();
+  const sharp = () => { shadowWant = { az: s.az, alt: s.alt, stride: 2, fineStride: fineOn ? 8 : 0, win: fineOn ? fineWindow() : null }; pumpShadow(); };
   clearTimeout(shadowFine);
-  shadowFine = setTimeout(() => { shadowWant = { az: s.az, alt: s.alt, stride: 2 }; pumpShadow(); }, 160);
+  if (still) { sharp(); return; } // nur der Ausschnitt hat sich geändert, die Sonne steht
+  shadowWant = { az: s.az, alt: s.alt, stride: 6, fineStride: fineOn ? 8 : 0 };
+  pumpShadow();
+  shadowFine = setTimeout(sharp, 160);
 }
 function pumpShadow() {
   if (shadowBusy || !shadowWant) return;
@@ -540,7 +607,8 @@ function pumpShadow() {
 }
 
 const tmp = document.createElement('canvas');
-function paintShadow({ ow, oh, out }) {
+/** Malt ein Ergebnis in ein Rechteck der Zielfläche (ohne Angabe: die ganze Fläche). */
+function paintInto(canvas, { ow, oh, out }, x = 0, y = 0, w = canvas.width, h = canvas.height) {
   tmp.width = ow; tmp.height = oh;
   const tctx = tmp.getContext('2d');
   const img = tctx.createImageData(ow, oh);
@@ -548,14 +616,41 @@ function paintShadow({ ow, oh, out }) {
     if (out[i]) { img.data[i * 4] = 70; img.data[i * 4 + 1] = 54; img.data[i * 4 + 2] = 112; img.data[i * 4 + 3] = out[i] === 2 ? 255 : 235; }
   }
   tctx.putImageData(img, 0, 0);
-  const ctx = shadowCanvas.getContext('2d');
-  ctx.clearRect(0, 0, shadowCanvas.width, shadowCanvas.height);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(x, y, w, h);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(tmp, 0, 0, shadowCanvas.width, shadowCanvas.height);
-  const src = map.getSource('shadow');
-  src.play();
+  ctx.drawImage(tmp, x, y, w, h);
+  return ctx;
+}
+let coarseLast = null;
+function paintShadow(res) {
+  if (res.coarse) coarseLast = res.coarse;
+  if (!coarseLast) return;
+  const ctx = paintInto(shadowCanvas, coarseLast);
+  const useFine = !!res.fine && fineOn;
+  if (useFine) {
+    // Im feinen Ausschnitt zeigt nur die feine Ebene den Schatten. Am Rand blenden beide ineinander.
+    const f = fineMeta, q = fineCanvas.width / f.width;
+    ctx.clearRect(f.c0 / 2 + 1, f.r0 / 2 + 1, f.width / f.k / 2 - 2, f.height / f.k / 2 - 2);
+    const fctx = paintInto(fineCanvas, res.fine);
+    if (res.win) {
+      const w = res.win;
+      paintInto(fineCanvas, w, w.x0 * q, w.y0 * q, w.ow * w.s * q, w.oh * w.s * q);
+    }
+    const W = fineCanvas.width, Hh = fineCanvas.height, band = 6;
+    fctx.globalCompositeOperation = 'destination-out';
+    for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [[0, 0, band, 0, 0, 0, band, Hh], [W, 0, W - band, 0, W - band, 0, band, Hh], [0, 0, 0, band, 0, 0, W, band], [0, Hh, 0, Hh - band, 0, Hh - band, W, band]]) {
+      const g = fctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.33, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      fctx.fillStyle = g; fctx.fillRect(rx, ry, rw, rh);
+    }
+    fctx.globalCompositeOperation = 'source-over';
+  }
+  if (map.getLayer('shadow-fine')) map.setLayoutProperty('shadow-fine', 'visibility', useFine && state.shadow ? 'visible' : 'none');
+  const srcs = [map.getSource('shadow'), useFine && map.getSource('shadow-fine')].filter(Boolean);
+  for (const src of srcs) src.play();
   clearTimeout(shadowPause);
-  shadowPause = setTimeout(() => src.pause(), 300);
+  shadowPause = setTimeout(() => { for (const src of srcs) src.pause(); }, 300);
 }
 
 // ---------- Bedienung ----------
@@ -654,6 +749,7 @@ function wire() {
     state.shadow = !state.shadow;
     e.target.setAttribute('aria-pressed', state.shadow);
     if (map.getLayer('shadow')) map.setLayoutProperty('shadow', 'visibility', state.shadow ? 'visible' : 'none');
+    if (!state.shadow && map.getLayer('shadow-fine')) map.setLayoutProperty('shadow-fine', 'visibility', 'none');
     if (state.shadow) requestShadow();
   });
   $('#btn-info').addEventListener('click', () => $('#info').showModal());

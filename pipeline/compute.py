@@ -158,6 +158,40 @@ def pisten():
     print("Pisten und Lifte:", len(feats))
 
 
+def fine(dsm, dtm):
+    """Feines Oberflächenraster (Häuser, Bäume) für Lech Dorf, Oberlech und Zug: ein Viertel der
+    Zellgröße des Geländeausschnitts und an dessen Zellen ausgerichtet, je Zelle der höchste Wert."""
+    X0, Y1 = 4322500, 2681000                       # linke obere Ecke des Geländeausschnitts
+    gc0 = int(round((X0 - dtm.t.c) / dtm.t.a)); gr0 = int(round((Y1 - dtm.t.f) / dtm.t.e))
+    xl, yt, cell = dtm.t.c + gc0 * dtm.t.a, dtm.t.f + gr0 * dtm.t.e, dtm.t.a
+    xs, ys = zip(*(to3035.transform(lo, la) for lo in (10.094, 10.148) for la in (47.196, 47.224)))
+    c0 = int((min(xs) - xl) / cell) // 2 * 2; c1 = int((max(xs) - xl) / cell) // 2 * 2
+    r0 = int((yt - max(ys)) / cell) // 2 * 2; r1 = int((yt - min(ys)) / cell) // 2 * 2
+    K = 4
+    fc = cell / K
+    fw, fh = (c1 - c0) * K, (r1 - r0) * K
+    gx = xl + c0 * cell + (np.arange(fw) + 0.5) * fc
+    gy = yt - r0 * cell - (np.arange(fh) + 0.5) * fc
+    X, Y = np.meshgrid(gx, gy)
+    z = np.full(X.shape, np.nan, np.float32)
+    for ox in (-0.5, 0.5):
+        for oy in (-0.5, 0.5):
+            z = np.fmax(z, dsm.sample((X + ox).ravel(), (Y + oy).ravel()).reshape(X.shape))
+    hole = np.isnan(z)
+    if hole.any():
+        z[hole] = dtm.sample(X[hole], Y[hole])
+    dm = np.clip(np.nan_to_num(z, nan=0) * 10, 0, 65535).astype(np.uint16)
+    rgb = np.zeros(z.shape + (3,), np.uint8)
+    rgb[..., 0], rgb[..., 1] = dm >> 8, dm & 255
+    Image.fromarray(rgb).save(OUT / "fine.png", optimize=True)
+    x0, x1, y0, y1 = xl + c0 * cell, xl + c1 * cell, yt - r0 * cell, yt - r1 * cell
+    corners = [to4326.transform(*p) for p in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    meta = dict(width=fw, height=fh, k=K, c0=c0, r0=r0, max=float(np.nanmax(z)), holes=int(hole.sum()),
+                corners=[[round(lo, 6), round(la, 6)] for lo, la in corners])
+    json.dump(meta, open(OUT / "fine.json", "w"))
+    print(meta)
+
+
 def main():
     dsm, dtm = Multi(Grid(DATA / "dsm1.tif"), Grid(DATA / "dsm1_west.tif")), Grid(DATA / "dtm8.tif")
     venues = json.load(open(ROOT / "pipeline" / "venues.json"))
@@ -191,6 +225,7 @@ def main():
 
     loipe(dsm, dtm)
     pisten()
+    fine(dsm, dtm)
 
     # Geländeausschnitt für die Schattenkarte im Browser (8 m, Dezimeter in R/G eines PNG)
     X0, X1, Y0, Y1 = 4322500, 4337000, 2667500, 2681000

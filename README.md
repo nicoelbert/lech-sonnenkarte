@@ -14,7 +14,9 @@ fürs Handy gebaut und lässt sich dort zum Startbildschirm hinzufügen.
   stammt sie aus dem 1-m-Oberflächenmodell, darüber hinaus bis 30 km aus dem Geländemodell.
 - Die App rechnet den Sonnenstand im Browser und vergleicht ihn mit dieser Linie.
 - Die Schattenfläche auf der Karte entsteht im Browser aus einem 8-m-Geländeraster
-  (`docs/data/dem.png`), ohne Häuser und Bäume.
+  (`docs/data/dem.png`), ohne Häuser und Bäume. Für Lech Dorf, Oberlech und Zug kommt beim
+  Heranzoomen ein 2-m-Oberflächenraster dazu (`docs/data/fine.png`), das auch die Schatten von
+  Häusern und Bäumen zeigt. Scharf gerechnet wird jeweils nur der sichtbare Kartenausschnitt.
 - Der Terrassenpunkt jedes Lokals ist von Hand aus dem Luftbild gesetzt
   (`pipeline/venues.json`: OSM-Punkt plus Versatz in Metern nach Ost und Nord).
 
