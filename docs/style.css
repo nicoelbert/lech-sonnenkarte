@@ -66,18 +66,18 @@ button { cursor: pointer; }
 .sun-dir { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform .12s linear; }
 .sun-dir[hidden] { display: none; }
 .sun-dir .disc {
-  position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%;
+  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #ffe2b0, var(--sun-light) 45%, var(--sun));
-  border: 2.5px solid #fff;
-  box-shadow: 0 0 0 6px rgba(255, 195, 122, .35), 0 2px 8px rgba(43, 30, 46, .35);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 5px rgba(43, 30, 46, .28);
 }
 .sun-dir .glow {
-  position: absolute; left: -230px; top: -230px; width: 460px; height: 460px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 176, 96, .5), rgba(255, 190, 120, .22) 32%, rgba(255, 200, 140, 0) 68%);
+  position: absolute; left: -150px; top: -150px; width: 300px; height: 300px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 176, 96, .3), rgba(255, 190, 120, .12) 34%, rgba(255, 200, 140, 0) 68%);
 }
 .sun-dir b {
-  position: absolute; left: -20px; top: -30px; width: 40px; text-align: center;
-  font-size: 11.5px; font-weight: 700; color: var(--ink);
+  position: absolute; left: -20px; top: -25px; width: 40px; text-align: center;
+  font-size: 11px; font-weight: 600; color: var(--muted);
   text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
 }
 .map-note {
@@ -356,10 +356,10 @@ dialog#info::backdrop { background: rgba(43, 30, 46, .45); }
 }
 .gift-sparks i:nth-child(3n) { width: 5px; height: 5px; background: #fff; }
 .gift.open .gift-sparks i { animation: gift-spark 1.3s cubic-bezier(.15, .7, .3, 1) calc(.2s + var(--t)) both; }
-.gift-text { position: relative; display: grid; width: 100%; max-width: 420px; margin-top: 26px; }
+.gift-text { position: relative; z-index: 2; display: grid; width: 100%; max-width: 420px; margin-top: 26px; }
 .gift-before, .gift-after { grid-area: 1 / 1; transition: opacity .5s, transform .8s cubic-bezier(.2, .8, .2, 1); }
-.gift-after { opacity: 0; transform: translateY(18px); visibility: hidden; }
-.gift.open .gift-before { opacity: 0; }
+.gift-after { position: relative; z-index: 1; opacity: 0; transform: translateY(18px); visibility: hidden; }
+.gift.open .gift-before { opacity: 0; visibility: hidden; pointer-events: none; }
 .gift.open .gift-after { opacity: 1; transform: none; visibility: visible; transition-delay: 1s; }
 .gift.open .gift-text { margin-top: -110px; transition: margin-top 0s 1s; }
 .gift-title { margin: 0; font-family: var(--display); font-style: italic; font-size: 40px; line-height: 1.08; text-wrap: balance; }

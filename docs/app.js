@@ -360,6 +360,15 @@ function initMap() {
     map.addLayer({ id: 'pisten', type: 'line', source: 'pisten', filter: ['all', ['!', isLift], ['!=', ['get', 'k'], 'route']], layout: vis, paint: { 'line-color': ['match', ['get', 'k'], 'rot', '#d8362c', 'schwarz', '#1d1a22', '#2f6fd6'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.2, 15, 3.4] } }, 'loipe-case');
     map.addLayer({ id: 'pisten-route', type: 'line', source: 'pisten', filter: ['==', ['get', 'k'], 'route'], layout: { ...vis, 'line-cap': 'butt' }, paint: { 'line-color': '#d8362c', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.1, 15, 2.6], 'line-dasharray': [2, 2] } }, 'loipe-case');
     map.addLayer({ id: 'lifte', type: 'line', source: 'pisten', filter: isLift, layout: vis, paint: { 'line-color': '#2b1e2e', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 15, 2.2], 'line-dasharray': [5, 1.5] } }, 'loipe-case');
+    // Terrassenfläche: ein Kreis von rund 11 m um den gemessenen Punkt, wächst beim Zoomen mit der Karte.
+    map.addSource('terrassen', { type: 'geojson', data: terracePoints() });
+    map.addLayer({ id: 'terrassen', type: 'circle', source: 'terrassen', minzoom: 14.5, paint: {
+      'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 14, 3.4, 20, 217],
+      'circle-color': ['case', ['==', ['get', 'sun'], 1], '#ff9a4d', '#8e84b0'],
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.3, 0.5],
+      'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5,
+      'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.3, 1],
+    } });
     map.addSource('loipe-pts', { type: 'geojson', data: loipePoints() });
     map.addLayer({ id: 'loipe-pts', type: 'circle', source: 'loipe-pts', filter: ['==', ['get', 'sun'], 1], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 15, 5], 'circle-color': '#ff9a4d', 'circle-stroke-color': '#fff', 'circle-stroke-width': 0.8 } });
     initShadow();
@@ -493,6 +502,13 @@ function placeSun() {
   el.setAttribute('aria-label', `Die Sonne steht ${Math.round(s.alt)} Grad hoch`);
 }
 
+function terracePoints() {
+  return {
+    type: 'FeatureCollection',
+    features: venues.map((v) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [v.lon, v.lat] }, properties: { sun: markers.get(v.id)?.sun ? 1 : 0 } })),
+  };
+}
+
 function loipePoints() {
   const utc = localToUtc(state.date.y, state.date.m, state.date.d, state.minutes);
   return {
@@ -516,6 +532,7 @@ function updateMap() {
     layoutPins();
     const src = map.getSource('loipe-pts');
     if (src) src.setData(loipePoints());
+    map.getSource('terrassen')?.setData(terracePoints());
     placeSun();
     requestShadow();
   });
