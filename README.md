@@ -1,8 +1,8 @@
 # Linda's Sonnenkarte
 
 Eine Karte für Lech am Arlberg, die zeigt, wann auf welcher Terrasse die Sonne scheint:
-für jeden Tag der Wintersaison und jede Uhrzeit, mit Vergleich zweier Tage (zum Beispiel
-Mitte Februar gegen Mitte März). Dazu die Loipe von Lech über Zug bis ins hintere Zugertal.
+für jeden Tag der Wintersaison und jede Uhrzeit. Ein Saisonbild je Terrasse zeigt, wie sich
+die Sonnenstunden von Dezember bis April verschieben. Dazu die Loipe von Lech über Zug bis ins hintere Zugertal.
 
 Die App ist eine statische Seite im Ordner `docs/` und läuft über GitHub Pages. Sie ist
 fürs Handy gebaut und lässt sich dort zum Startbildschirm hinzufügen.

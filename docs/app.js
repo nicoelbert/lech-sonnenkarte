@@ -12,6 +12,8 @@ const dur = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${pad
 const iso = (d) => `${d.y}-${pad(d.m)}-${pad(d.d)}`;
 const fromIso = (s) => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
 const dayLabel = (d) => `${d.d}. ${MONTHS[d.m - 1]}`;
+const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const weekday = (d) => WEEKDAYS[new Date(Date.UTC(d.y, d.m - 1, d.d)).getUTCDay()];
 const shift = (d, n) => {
   const t = new Date(Date.UTC(d.y, d.m - 1, d.d + n));
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
@@ -26,15 +28,12 @@ const seasonDay = (m, d) => ({ y: seasonYear(m), m, d });
 const state = {
   date: inSeason ? { y: now.y, m: now.m, d: now.d } : seasonDay(2, 15),
   minutes: now.minutes >= 8 * 60 && now.minutes <= 17 * 60 ? Math.round(now.minutes / 5) * 5 : 12 * 60 + 30,
-  cmpOn: true,
-  cmp: null,
   filter: 'fav',
   open: null,
   ortho: false,
   pisten: false,
   shadow: true,
 };
-state.cmp = state.date.m === 3 ? seasonDay(2, 15) : seasonDay(3, 15);
 
 let venues = [], loipe = null, favs = new Set();
 const profiles = new Map();
@@ -110,11 +109,6 @@ const list = $('#list');
 function rowHtml(v) {
   const p = profile(v, state.date);
   const fav = favs.has(v.id);
-  let cmp = '';
-  if (state.cmpOn) {
-    const q = profile(v, state.cmp);
-    cmp = `<div class="cmp"><div class="bar thin">${barHtml(q)}</div><span class="cmp-text">${dayLabel(state.cmp)}: ${q.total ? dur(q.total) : 'keine Sonne'}</span></div>`;
-  }
   return `<li class="row" data-id="${v.id}">
     <div class="row-head">
       <button type="button" class="star" aria-pressed="${fav}" aria-label="${fav ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}">${fav ? '★' : '☆'}</button>
@@ -125,7 +119,6 @@ function rowHtml(v) {
       <div class="status"><span class="state"></span><span class="total">${p.total ? dur(p.total) + ' Sonne' : ''}</span></div>
     </div>
     <div class="bar">${barHtml(p)}<i class="cursor"></i></div>
-    ${cmp}
     <div class="detail" ${state.open === v.id ? '' : 'hidden'}></div>
   </li>`;
 }
@@ -141,7 +134,6 @@ function loipeRowHtml() {
       <div class="status"><span class="state"></span><span class="total"></span></div>
     </div>
     <div class="bar"><canvas width="${SLOTS}" height="1"></canvas><i class="cursor"></i></div>
-    ${state.cmpOn ? `<div class="cmp"><div class="bar thin"><canvas width="${SLOTS}" height="1"></canvas></div><span class="cmp-text">${dayLabel(state.cmp)}: bis ${Math.round(loipeProfile(state.cmp).best * 100)} %</span></div>` : ''}
   </li>`;
 }
 
@@ -165,9 +157,7 @@ function renderList() {
   html += loipeRowHtml();
   list.innerHTML = html;
   const lr = $('.row.loipe', list);
-  const cv = lr.querySelectorAll('canvas');
-  paintShare(cv[0], loipeProfile(state.date));
-  if (cv[1]) paintShare(cv[1], loipeProfile(state.cmp));
+  paintShare(lr.querySelector('canvas'), loipeProfile(state.date));
   if (state.open) fillDetail(state.open);
   tick();
 }
@@ -193,7 +183,7 @@ function tick() {
   }
   $('#time-read').textContent = hhmm(state.minutes);
   const rows = list.querySelectorAll('.row:not(.loipe)');
-  $('#summary').innerHTML = `<b>${dayLabel(state.date)}</b>${rows.length ? `<span>Sonne auf ${list.querySelectorAll('.row.sun:not(.loipe)').length} von ${rows.length}</span>` : ''}`;
+  $('#summary').textContent = rows.length ? `${list.querySelectorAll('.row.sun:not(.loipe)').length} von ${rows.length} sonnig` : '';
   updateMap();
 }
 
@@ -202,11 +192,10 @@ function fillDetail(id) {
   const v = venues.find((x) => x.id === id);
   const el = list.querySelector(`.row[data-id="${id}"] .detail`);
   if (!v || !el) return;
-  const p = profile(v, state.date), q = profile(v, state.cmp);
+  const p = profile(v, state.date);
   el.innerHTML = `
     <dl class="facts">
       <div><dt>${dayLabel(state.date)}</dt><dd>${windowText(p)}</dd></div>
-      ${state.cmpOn ? `<div><dt>${dayLabel(state.cmp)}</dt><dd>${windowText(q)}</dd></div>` : ''}
     </dl>
     <figure class="season">
       <figcaption>Sonne von Dezember bis April, nach Uhrzeit</figcaption>
@@ -266,7 +255,6 @@ function drawSeason(canvas, v) {
     ctx.setLineDash([]);
   };
   mark(state.date, '#2b1e2e', []);
-  if (state.cmpOn) mark(state.cmp, '#8e84b0', [4, 3]);
 }
 
 // ---------- Blatt über der Karte (Handy) ----------
@@ -353,10 +341,9 @@ function initMap() {
     bounds: favBounds(), fitBoundsOptions: { padding: mapPad() }, minZoom: 11, maxZoom: 18,
     maxBounds: [[10.021, mobile() ? 46.98 : 47.122], [10.21, 47.242]],
     attributionControl: false,
-    dragRotate: false, pitchWithRotate: false, touchPitch: false,
+    pitchWithRotate: false, touchPitch: false, maxPitch: 0,
   });
-  map.touchZoomRotate.disableRotation();
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), 'top-right');
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
   map.on('load', () => {
     map.fitBounds(favBounds(), { padding: mapPad(), duration: 0 });
@@ -377,6 +364,9 @@ function initMap() {
     initShadow();
     updateMap();
   });
+  let moveFrame = 0;
+  map.on('move', () => { cancelAnimationFrame(moveFrame); moveFrame = requestAnimationFrame(layoutPins); });
+  document.fonts?.ready.then(() => { textWidths.clear(); layoutPins(); });
   for (const v of venues) {
     const el = document.createElement('button');
     el.type = 'button';
@@ -385,6 +375,103 @@ function initMap() {
     el.addEventListener('click', (e) => { e.stopPropagation(); openVenue(v.id, true); });
     markers.set(v.id, { el, marker: new maplibregl.Marker({ element: el, anchor: 'left', offset: [-9, 0] }).setLngLat([v.lon, v.lat]).addTo(map) });
   }
+}
+
+// ---------- Schilder, die sich überdecken, zu einem zusammenlegen ----------
+const groups = new Map();
+const textWidths = new Map();
+const measure = document.createElement('canvas').getContext('2d');
+function textWidth(t) {
+  let w = textWidths.get(t);
+  if (w === undefined) {
+    measure.font = '600 12.5px Figtree, system-ui, sans-serif';
+    w = measure.measureText(t).width;
+    textWidths.set(t, w);
+  }
+  return w;
+}
+const rank = (v) => (state.open === v.id ? 0 : favs.has(v.id) ? 1 : 2);
+function groupText(g) {
+  const [a, b] = g.members;
+  if (g.members.length === 2 && a.name.length + b.name.length <= 22) return `${a.name} & ${b.name}`;
+  return `${a.name} +${g.members.length - 1}`;
+}
+function boxOf(g) {
+  const dot = g.members.length > 1 ? 20 : favs.has(g.members[0].id) ? 18 : 14;
+  const text = g.members.length > 1 ? groupText(g) : g.members[0].name;
+  const w = dot + (g.labelled ? 19 + textWidth(text) : 0);
+  const h = g.labelled ? 24 : dot;
+  return { x0: g.x - 9, x1: g.x - 9 + w, y0: g.y - h / 2, y1: g.y + h / 2 };
+}
+const GAP = 3;
+const hit = (a, b) => a.x0 < b.x1 + GAP && b.x0 < a.x1 + GAP && a.y0 < b.y1 + GAP && b.y0 < a.y1 + GAP;
+
+function layoutPins() {
+  if (!map || !markers.size) return;
+  const showAll = map.getZoom() >= 14.2;
+  let gs = venues.map((v) => {
+    const p = map.project([v.lon, v.lat]);
+    const g = { members: [v], x: p.x, y: p.y, labelled: showAll || favs.has(v.id) || state.open === v.id };
+    g.box = boxOf(g);
+    return g;
+  });
+  for (let again = true; again;) {
+    again = false;
+    search: for (let i = 0; i < gs.length; i++) {
+      for (let j = i + 1; j < gs.length; j++) {
+        if (!hit(gs[i].box, gs[j].box)) continue;
+        const a = gs[i], b = gs[j], n = a.members.length + b.members.length;
+        const g = {
+          members: [...a.members, ...b.members].sort((p, q) => rank(p) - rank(q) || p.name.localeCompare(q.name)),
+          x: (a.x * a.members.length + b.x * b.members.length) / n,
+          y: (a.y * a.members.length + b.y * b.members.length) / n,
+          labelled: a.labelled || b.labelled,
+        };
+        g.box = boxOf(g);
+        gs[i] = g; gs.splice(j, 1);
+        again = true;
+        break search;
+      }
+    }
+  }
+  const live = new Set();
+  for (const g of gs) {
+    const many = g.members.length > 1;
+    for (const v of g.members) {
+      const m = markers.get(v.id);
+      m.el.classList.toggle('merged', many);
+      m.el.classList.toggle('label', g.labelled);
+    }
+    if (!many) continue;
+    const key = g.members.map((v) => v.id).sort().join('|');
+    live.add(key);
+    let e = groups.get(key);
+    if (!e) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'pin group';
+      el.innerHTML = '<i></i><span></span>';
+      const entry = e = { el, members: g.members, marker: new maplibregl.Marker({ element: el, anchor: 'left', offset: [-9, 0] }) };
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const lons = entry.members.map((v) => v.lon), lats = entry.members.map((v) => v.lat);
+        if (map.getZoom() >= 17) { openVenue(entry.members[0].id, true); return; }
+        map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: { ...mapPad(), right: 170 }, maxZoom: 17.5, bearing: map.getBearing(), duration: 700 });
+      });
+      groups.set(key, e);
+      e.marker.setLngLat(map.unproject([g.x, g.y])).addTo(map);
+    }
+    e.members = g.members;
+    e.marker.setLngLat(map.unproject([g.x, g.y]));
+    const sunny = g.members.filter((v) => markers.get(v.id).sun).length;
+    e.el.style.setProperty('--p', Math.round((sunny / g.members.length) * 100));
+    e.el.classList.toggle('label', g.labelled);
+    e.el.classList.toggle('open', g.members.some((v) => v.id === state.open));
+    const text = groupText(g);
+    e.el.lastChild.textContent = text;
+    e.el.setAttribute('aria-label', `${g.members.map((v) => v.name).join(', ')}: ${sunny} von ${g.members.length} in der Sonne. Antippen zum Heranzoomen.`);
+  }
+  for (const [key, e] of groups) if (!live.has(key)) { e.marker.remove(); groups.delete(key); }
 }
 
 function loipePoints() {
@@ -402,11 +489,12 @@ function updateMap() {
   mapFrame = requestAnimationFrame(() => {
     for (const v of venues) {
       const m = markers.get(v.id);
-      const s = statusAt(profile(v, state.date), state.minutes);
-      m.el.classList.toggle('sun', s.sun);
+      m.sun = statusAt(profile(v, state.date), state.minutes).sun;
+      m.el.classList.toggle('sun', m.sun);
       m.el.classList.toggle('fav', favs.has(v.id));
       m.el.classList.toggle('open', state.open === v.id);
     }
+    layoutPins();
     const src = map.getSource('loipe-pts');
     if (src) src.setData(loipePoints());
     requestShadow();
@@ -497,6 +585,9 @@ function setFilter(f, render = true) {
 function setDate(d) {
   state.date = d;
   $('#date').value = iso(d);
+  $('#date-read').textContent = dayLabel(d);
+  $('#btn-date').setAttribute('aria-label', `Tag wählen, gewählt ist ${weekday(d)}, ${dayLabel(d)}`);
+  $('#date-hint').textContent = `${weekday(d)}, ${d.d}. ${MONTHS[d.m - 1]} ${d.y}`;
   for (const c of document.querySelectorAll('#chips button')) c.setAttribute('aria-pressed', c.dataset.date === iso(d));
   renderList();
 }
@@ -516,16 +607,22 @@ function wire() {
   $('#day-next').addEventListener('click', () => setDate(shift(state.date, 1)));
 
   const chipDays = [[12, 24, 'Weihnachten'], [1, 15], [2, 1], [2, 15], [3, 1], [3, 15], [4, 1]];
-  $('#chips').innerHTML = chipDays.map(([m, d, label]) => {
+  $('#chips').insertAdjacentHTML('afterbegin', chipDays.map(([m, d, label]) => {
     const day = seasonDay(m, d);
     return `<button type="button" data-date="${iso(day)}" aria-pressed="false">${label || dayLabel(day)}</button>`;
-  }).join('');
-  $('#chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setDate(fromIso(b.dataset.date)); });
-
-  const cmpOn = $('#cmp-on'), cmpDate = $('#cmp-date');
-  cmpDate.value = iso(state.cmp);
-  cmpOn.addEventListener('change', () => { state.cmpOn = cmpOn.checked; renderList(); });
-  cmpDate.addEventListener('change', () => { if (cmpDate.value) { state.cmp = fromIso(cmpDate.value); state.cmpOn = cmpOn.checked = true; renderList(); } });
+  }).join(''));
+  $('#chips').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) setDate(fromIso(b.dataset.date));
+    else if (e.target.closest('.pick')) { try { $('#date').showPicker(); } catch (err) { /* der Browser öffnet die Auswahl selbst */ } }
+  });
+  $('#btn-date').addEventListener('click', () => {
+    const drawer = $('#date-drawer');
+    drawer.hidden = !drawer.hidden;
+    $('#btn-date').setAttribute('aria-expanded', !drawer.hidden);
+    if (!drawer.hidden) $('#chips button[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    setDetent(detent);
+  });
 
   for (const b of document.querySelectorAll('.filter button')) b.addEventListener('click', () => setFilter(b.dataset.filter));
 
