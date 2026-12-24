@@ -222,6 +222,17 @@ h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line
 
 .empty { padding: 22px var(--pad); color: var(--slate); background: var(--paper); border-bottom: 1px solid var(--shade); }
 
+.intro-row { display: flex; align-items: baseline; }
+
+dialog#info { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 86dvh; background: var(--paper); color: var(--ink); border-radius: 18px 18px 0 0; }
+dialog#info::backdrop { background: rgba(19, 35, 58, .45); }
+.sheet { padding: 22px var(--pad) calc(22px + env(safe-area-inset-bottom)); }
+.sheet h2 { margin: 0 0 10px; font-size: 20px; }
+.sheet p { margin: 0 0 10px; font-size: 15.5px; }
+.sheet .credits { color: var(--slate); font-size: 13px; }
+.sheet .close { width: 100%; min-height: 46px; margin-top: 6px; border: 0; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 600; }
+@media (min-width: 960px) { dialog#info { margin: auto; border-radius: 18px; } }
+
 .foot { padding: 26px var(--pad) calc(40px + env(safe-area-inset-bottom)); color: var(--slate); font-size: 14.5px; }
 .foot h2 { margin: 0 0 6px; font-size: 16px; color: var(--ink); }
 .foot p { margin: 0 0 10px; max-width: 62ch; }

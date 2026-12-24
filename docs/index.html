@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sonne in Lech</title>
+<title>Linders Sonnenkarte</title>
 <meta name="description" content="Wann scheint die Sonne auf welche Terrasse in Lech am Arlberg? Für jeden Wintertag und jede Uhrzeit.">
 <meta name="theme-color" content="#f1f4f8">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Sonne in Lech">
+<meta name="apple-mobile-web-app-title" content="Linders Sonnenkarte">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
@@ -46,8 +46,8 @@
 
     <main class="scroll">
       <header class="intro">
-        <h1>Sonne in Lech</h1>
-        <p>Welche Terrasse wann Sonne hat. Tag wählen, Uhrzeit oben schieben.</p>
+        <div class="intro-row"><h1>Linders Sonnenkarte</h1><button id="btn-info" type="button" class="link">Info</button></div>
+        <p>Lech am Arlberg: welche Terrasse wann Sonne hat.</p>
       </header>
 
       <section class="dates" aria-label="Tag">
@@ -71,15 +71,20 @@
 
       <ul id="list" class="list"></ul>
 
-      <footer class="foot">
-        <h2>Wie das gerechnet ist</h2>
-        <p>Für jede Terrasse ist aus dem Laserscan-Höhenmodell (1 m genau, mit Gebäuden und Bäumen) ausgemessen, wie hoch Berge und Häuser in jede Richtung aufragen. Steht die Sonne darüber, zählt das als Sonne. Die Schattenfläche auf der Karte kennt nur das Gelände in 8 m Raster, ohne Häuser und Bäume.</p>
-        <p>Wolken, Sonnenschirme und Neubauten kennt die Karte nicht. Der Terrassenpunkt ist aus dem Luftbild gesetzt; ein paar Meter weiter kann es um einige Minuten abweichen.</p>
-        <p class="credits">Höhendaten: BEV, ALS-DOM und ALS-DGM, CC BY 4.0. Karte und Luftbild: basemap.at. Lokale und Loipe: © OpenStreetMap-Mitwirkende.</p>
-      </footer>
+      <footer class="foot"><p class="credits">Höhendaten: BEV, CC BY 4.0. Karte: basemap.at. Lokale und Loipe: © OpenStreetMap-Mitwirkende.</p></footer>
     </main>
   </div>
 </div>
+<dialog id="info" aria-labelledby="info-title">
+  <div class="sheet">
+    <h2 id="info-title">Wie das gerechnet ist</h2>
+    <p>Für jede Terrasse ist aus dem Laserscan-Höhenmodell (1 m genau, mit Gebäuden und Bäumen) ausgemessen, wie hoch Berge und Häuser in jede Richtung aufragen. Steht die Sonne darüber, zählt das als Sonne.</p>
+    <p>Die Schattenfläche auf der Karte kennt nur das Gelände in 8 m Raster, ohne Häuser und Bäume. Deshalb kann ein Punkt grau sein, obwohl die Fläche dort hell ist.</p>
+    <p>Wolken, Sonnenschirme und Neubauten kennt die Karte nicht. Der Terrassenpunkt ist aus dem Luftbild gesetzt; ein paar Meter weiter kann es um einige Minuten abweichen.</p>
+    <p class="credits">Höhendaten: Bundesamt für Eich- und Vermessungswesen (BEV), ALS-DOM und ALS-DGM, CC BY 4.0. Karte und Luftbild: basemap.at. Lokale und Loipe: © OpenStreetMap-Mitwirkende.</p>
+    <button type="button" class="close">Schließen</button>
+  </div>
+</dialog>
 <script src="vendor/maplibre-gl.js"></script>
 <script type="module" src="app.js"></script>
 </body>

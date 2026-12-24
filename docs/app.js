@@ -262,7 +262,7 @@ function drawSeason(canvas, v) {
 }
 
 // ---------- Karte ----------
-let map = null, markers = new Map(), worker = null, demMeta = null, shadowCanvas = null, shadowJob = 0, shadowTimer = 0;
+let map = null, markers = new Map(), worker = null, demMeta = null, shadowCanvas = null;
 const TILE = 'https://mapsneu.wien.gv.at/basemap';
 
 function favBounds() {
@@ -352,7 +352,7 @@ async function initShadow() {
   for (let i = 0; i < heights.length; i++) heights[i] = (px[i * 4] * 256 + px[i * 4 + 1]) / 10;
   worker = new Worker('shadow-worker.js');
   worker.postMessage({ type: 'init', heights, w: c.width, h: c.height, cell: demMeta.cell, conv: demMeta.convergence, maxZ: demMeta.max }, [heights.buffer]);
-  worker.onmessage = (e) => paintShadow(e.data);
+  worker.onmessage = (e) => { shadowBusy = false; paintShadow(e.data); pumpShadow(); };
   shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = Math.ceil(demMeta.width / 2); shadowCanvas.height = Math.ceil(demMeta.height / 2);
   map.addSource('shadow', { type: 'canvas', canvas: shadowCanvas, coordinates: demMeta.corners, animate: true });
@@ -361,18 +361,25 @@ async function initShadow() {
   requestShadow();
 }
 
+// Beim Schieben rechnet immer nur ein Auftrag; der neueste Sonnenstand wartet, ältere entfallen.
+let shadowBusy = false, shadowWant = null, shadowFine = 0, shadowPause = 0;
 function requestShadow() {
   if (!worker || !state.shadow) return;
   const s = sunPosition(localToUtc(state.date.y, state.date.m, state.date.d, state.minutes), LECH.lat, LECH.lon);
-  const id = ++shadowJob;
-  worker.postMessage({ type: 'render', id, az: s.az, alt: s.alt, stride: 6 });
-  clearTimeout(shadowTimer);
-  shadowTimer = setTimeout(() => worker.postMessage({ type: 'render', id, az: s.az, alt: s.alt, stride: 2 }), 220);
+  shadowWant = { az: s.az, alt: s.alt, stride: 6 };
+  pumpShadow();
+  clearTimeout(shadowFine);
+  shadowFine = setTimeout(() => { shadowWant = { az: s.az, alt: s.alt, stride: 2 }; pumpShadow(); }, 160);
+}
+function pumpShadow() {
+  if (shadowBusy || !shadowWant) return;
+  shadowBusy = true;
+  worker.postMessage({ type: 'render', ...shadowWant });
+  shadowWant = null;
 }
 
 const tmp = document.createElement('canvas');
-function paintShadow({ id, ow, oh, out }) {
-  if (id !== shadowJob) return;
+function paintShadow({ ow, oh, out }) {
   tmp.width = ow; tmp.height = oh;
   const tctx = tmp.getContext('2d');
   const img = tctx.createImageData(ow, oh);
@@ -386,7 +393,8 @@ function paintShadow({ id, ow, oh, out }) {
   ctx.drawImage(tmp, 0, 0, shadowCanvas.width, shadowCanvas.height);
   const src = map.getSource('shadow');
   src.play();
-  setTimeout(() => src.pause(), 150);
+  clearTimeout(shadowPause);
+  shadowPause = setTimeout(() => src.pause(), 300);
 }
 
 // ---------- Bedienung ----------
@@ -468,6 +476,8 @@ function wire() {
     if (map.getLayer('shadow')) map.setLayoutProperty('shadow', 'visibility', state.shadow ? 'visible' : 'none');
     if (state.shadow) requestShadow();
   });
+  $('#btn-info').addEventListener('click', () => $('#info').showModal());
+  $('#info').addEventListener('click', (e) => { if (e.target.id === 'info' || e.target.closest('.close')) $('#info').close(); });
   window.addEventListener('resize', () => { if (state.open) fillDetail(state.open); });
 }
 

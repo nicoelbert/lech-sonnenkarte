@@ -36,6 +36,6 @@ onmessage = (e) => {
         }
       }
     }
-    postMessage({ id: m.id, ow, oh, out }, [out.buffer]);
+    postMessage({ ow, oh, out }, [out.buffer]);
   }
 };
